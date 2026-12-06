@@ -30,6 +30,15 @@ button.secondary{background:#263e53}
 #shopTitle{text-align:center;color:#65ddff;font-size:24px;font-weight:bold}
 #shopDesc{text-align:center;color:#c3d6e2;font-size:12px;line-height:1.8}
 #crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;background:#fff9;border-radius:50%;transform:translate(-50%,-50%)}
+#chatToggle{position:absolute;right:12px;bottom:72px;pointer-events:auto;background:#0d789b;border:1px solid #8ce8ff;padding:9px 13px;z-index:9}
+#chatPanel{display:none;position:absolute;right:12px;bottom:120px;width:min(330px,calc(100vw - 24px));height:280px;background:#071521ee;border:1px solid #5b8299;border-radius:14px;padding:10px;pointer-events:auto;flex-direction:column;gap:8px;z-index:10}
+#chatMessages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:1.6;text-align:right}
+.chatLine{background:#183247;border-radius:8px;padding:6px 8px;overflow-wrap:anywhere}
+.chatLine b{color:#70e1ff}
+#chatForm{display:flex;gap:6px}
+#chatInput{min-width:0;flex:1;border:1px solid #547085;border-radius:8px;background:#10283a;color:white;padding:9px;font:inherit}
+#chatForm button{padding:8px 12px}
+@media(max-width:700px){#chatToggle{bottom:190px}#chatPanel{bottom:250px;height:230px}}
 
 #mobileControls{display:none;position:fixed;inset:0;z-index:8;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none}
 #mobileJoy{position:absolute;left:20px;bottom:calc(22px + env(safe-area-inset-bottom));width:138px;height:138px;border-radius:50%;background:#dceeff22;border:2px solid #dceeff88;pointer-events:auto;touch-action:none}
@@ -70,6 +79,12 @@ canvas{touch-action:none;overscroll-behavior:none}html,body{overscroll-behavior:
  <div id="crosshair"></div>
  <div id="help">W A S D حرکت<br>موس راست + حرکت: چرخش دوربین<br>چرخ موس: زوم<br>Shift دویدن · Space پرش<br>E ورود / خروج · Esc توقف</div>
  <div id="hint">برای شروع حرکت از کلیدهای WASD استفاده کن</div>
+ <button id="chatToggle" type="button">💬 چت</button>
+ <div id="chatPanel">
+  <div style="font-weight:bold;color:#70e1ff;text-align:center">چت عمومی ایران‌شهر</div>
+  <div id="chatMessages"><div class="chatLine">به چت شهر خوش آمدی!</div></div>
+  <form id="chatForm"><input id="chatInput" maxlength="240" autocomplete="off" placeholder="پیامت را بنویس..."><button type="submit">ارسال</button></form>
+ </div>
 </div>
 
 <div id="pause">
@@ -256,28 +271,50 @@ let multiplayerSocket = null;
 let localPlayerId = null;
 let lastNetworkSend = 0;
 const onlineStatus = document.getElementById('onlineStatus');
+const chatPanel=document.getElementById('chatPanel'),chatMessages=document.getElementById('chatMessages');
+const chatForm=document.getElementById('chatForm'),chatInput=document.getElementById('chatInput');
+document.getElementById('chatToggle').addEventListener('click',()=>{chatPanel.style.display=chatPanel.style.display==='flex'?'none':'flex';if(chatPanel.style.display==='flex')chatInput.focus();});
+function addChatMessage(name,text,isSystem=false){
+ const line=document.createElement('div');line.className='chatLine';
+ if(isSystem)line.textContent=text;else{const who=document.createElement('b');who.textContent=(name||'بازیکن')+': ';const body=document.createElement('span');body.textContent=text;line.append(who,body);}
+ chatMessages.appendChild(line);while(chatMessages.children.length>60)chatMessages.removeChild(chatMessages.firstChild);chatMessages.scrollTop=chatMessages.scrollHeight;
+}
+chatForm.addEventListener('submit',e=>{e.preventDefault();const text=chatInput.value.trim();if(!text)return;if(!multiplayerSocket||multiplayerSocket.readyState!==WebSocket.OPEN){addChatMessage('سیستم','اتصال به سرور برقرار نیست.',true);return;}multiplayerSocket.send(JSON.stringify({type:'chat',text}));chatInput.value='';});
+
 
 function makeRemotePlayer(name){
- const g = new THREE.Group();
- const shirtMat = mat(0xe0a12b), skinMat = mat(0xd7a47f), pantsMat = mat(0x263447);
- const body = new THREE.Mesh(new THREE.BoxGeometry(1.05,1.15,.62),shirtMat);
- body.position.y=1.55; g.add(body);
- const head = new THREE.Mesh(new THREE.BoxGeometry(.78,.78,.72),skinMat);
- head.position.y=2.55; g.add(head);
- const legs = new THREE.Mesh(new THREE.BoxGeometry(.78,.82,.42),pantsMat);
- legs.position.y=.4; g.add(legs);
- const labelCanvas=document.createElement('canvas');
- labelCanvas.width=512;labelCanvas.height=128;
- const c=labelCanvas.getContext('2d');
- c.fillStyle='rgba(4,17,29,.82)';c.roundRect(8,8,496,112,28);c.fill();
- c.font='bold 48px Tahoma';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#ffffff';
- c.fillText(String(name||'بازیکن').slice(0,18),256,64);
- const tex=new THREE.CanvasTexture(labelCanvas);
- const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+ const g=new THREE.Group();
+ const shirt=mat(0xe0a12b),skin=mat(0xd7a47f),pants=mat(0x263447),shoes=mat(0x111820);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.15,.62),shirt);body.position.y=1.55;g.add(body);
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.78,.78,.72),skin);head.position.y=2.55;g.add(head);
+ const hair=new THREE.Mesh(new THREE.BoxGeometry(.82,.22,.75),mat(0x30251f));hair.position.y=2.98;g.add(hair);
+ const leftArm=new THREE.Group(),rightArm=new THREE.Group();
+ for(const [arm,x] of [[leftArm,-.72],[rightArm,.72]]){
+  const sleeve=new THREE.Mesh(new THREE.BoxGeometry(.34,.85,.38),shirt);sleeve.position.y=-.38;arm.add(sleeve);
+  const hand=new THREE.Mesh(new THREE.BoxGeometry(.3,.25,.34),skin);hand.position.y=-.88;arm.add(hand);
+  arm.position.set(x,2.05,0);g.add(arm);
+ }
+ const leftLeg=new THREE.Group(),rightLeg=new THREE.Group();
+ for(const [leg,x] of [[leftLeg,-.27],[rightLeg,.27]]){
+  const trouser=new THREE.Mesh(new THREE.BoxGeometry(.38,.72,.42),pants);trouser.position.y=-.36;leg.add(trouser);
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.4,.2,.55),shoes);shoe.position.set(0,-.77,.06);leg.add(shoe);
+  leg.position.set(x,.78,0);g.add(leg);
+ }
+ const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCanvas.height=128;
+ const c=labelCanvas.getContext('2d');c.fillStyle='rgba(4,17,29,.82)';c.roundRect(8,8,496,112,28);c.fill();
+ c.font='bold 48px Tahoma';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.fillText(String(name||'بازیکن').slice(0,18),256,64);
+ const tex=new THREE.CanvasTexture(labelCanvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
  sprite.position.y=3.45;sprite.scale.set(3.2,.8,1);g.add(sprite);
- g.userData.target={x:0,z:0,rotation:0};
- scene.add(g);
- return g;
+ g.userData={target:{x:0,z:0,rotation:0,inCar:false},leftArm,rightArm,leftLeg,rightLeg};
+ scene.add(g);return g;
+}
+function makeRemoteCar(){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(2.5,.9,4.5),mat(0xd82e35));body.position.y=1;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.8,.85,2.1),mat(0x80b6ce,.3));cabin.position.set(0,1.8,-.2);g.add(cabin);
+ const wm=mat(0x17191d);
+ for(const x of [-1.25,1.25])for(const z of [-1.45,1.45]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.3,16),wm);w.rotation.z=Math.PI/2;w.position.set(x,.55,z);g.add(w);}
+ g.visible=false;scene.add(g);return g;
 }
 
 function connectMultiplayer(){
@@ -295,6 +332,7 @@ function connectMultiplayer(){
    let msg;try{msg=JSON.parse(ev.data)}catch{return}
    if(msg.type==='welcome'){localPlayerId=msg.id;applyNetworkSnapshot(msg.players||[]);}
    if(msg.type==='snapshot')applyNetworkSnapshot(msg.players||[]);
+   if(msg.type==='chat')addChatMessage(msg.name,msg.text);
   });
   multiplayerSocket.addEventListener('close',()=>{
    onlineStatus.textContent='⚠ اتصال قطع شد؛ صفحه را تازه‌سازی کن';
@@ -312,25 +350,33 @@ function applyNetworkSnapshot(players){
   seen.add(p.id);
   let g=remotePlayers.get(p.id);
   if(!g){g=makeRemotePlayer(p.name);remotePlayers.set(p.id,g);}
-  g.userData.target={x:Number(p.x)||0,z:Number(p.z)||0,rotation:Number(p.rotation)||0};
+  g.userData.target={x:Number(p.x)||0,z:Number(p.z)||0,rotation:Number(p.rotation)||0,inCar:p.inCar===true};
+  if(!g.userData.remoteCar)g.userData.remoteCar=makeRemoteCar();
  }
  for(const [id,g] of remotePlayers){
-  if(!seen.has(id)){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});remotePlayers.delete(id);}
+  if(!seen.has(id)){scene.remove(g);if(g.userData.remoteCar){scene.remove(g.userData.remoteCar);g.userData.remoteCar.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});}g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});remotePlayers.delete(id);}
  }
 }
 
 function updateOnlinePlayers(dt){
  for(const g of remotePlayers.values()){
-  const t=g.userData.target;
+  const t=g.userData.target,ox=g.position.x,oz=g.position.z;
   g.position.x=THREE.MathUtils.damp(g.position.x,t.x,9,dt);
   g.position.z=THREE.MathUtils.damp(g.position.z,t.z,9,dt);
   g.rotation.y=THREE.MathUtils.damp(g.rotation.y,t.rotation,9,dt);
+  const moving=Math.hypot(g.position.x-ox,g.position.z-oz)>.002;
+  const swing=moving?Math.sin(performance.now()*.012)*.38:0;
+  g.userData.leftLeg.rotation.x=swing;g.userData.rightLeg.rotation.x=-swing;
+  g.userData.leftArm.rotation.x=-swing*.7;g.userData.rightArm.rotation.x=swing*.7;
+  g.visible=!t.inCar;
+  if(g.userData.remoteCar){g.userData.remoteCar.visible=t.inCar;g.userData.remoteCar.position.x=g.position.x;g.userData.remoteCar.position.z=g.position.z;g.userData.remoteCar.rotation.y=g.rotation.y;}
  }
  if(multiplayerSocket&&multiplayerSocket.readyState===WebSocket.OPEN&&running&&!paused){
   const now=performance.now();
+  if(now-lastSaveAt>1000){saveGame();lastSaveAt=now;}
   if(now-lastNetworkSend>100){
    const actor=inCar?car:player;
-   multiplayerSocket.send(JSON.stringify({type:'state',x:actor.position.x,z:actor.position.z,rotation:actor.rotation.y}));
+   multiplayerSocket.send(JSON.stringify({type:'state',x:actor.position.x,z:actor.position.z,rotation:actor.rotation.y,inCar:inCar}));
    lastNetworkSend=now;
   }
  }
@@ -403,7 +449,7 @@ function leaveInterior(){
 }
 function buyItem(price,name){
  if(money<price){hint('پول کافی نداری!');return;}
- money-=price;document.getElementById('money').textContent=money;hint(name+' خریداری شد');
+ money-=price;document.getElementById('money').textContent=money;saveGame();hint(name+' خریداری شد');
 }
 
 // برخورد ساختمان‌ها؛ جلوی در ورودی ساختمان ویژه باز است
@@ -428,6 +474,13 @@ function nearbyBuilding(){
 
 // وضعیت و کنترل‌ها
 let running=false,paused=false,inCar=false,money=500,sprint=false,vertical=0,grounded=true,time=0;
+const SAVE_KEY='iranShahrSaveV2';let lastSaveAt=0;
+function saveGame(){try{const p=insideBuilding?{x:insideBuilding.x,z:insideBuilding.z+insideBuilding.d/2+3}:{x:player.position.x,z:player.position.z};localStorage.setItem(SAVE_KEY,JSON.stringify({name:(document.getElementById('playerName').value||'بازیکن').trim().slice(0,18),money,playerX:p.x,playerZ:p.z,playerRotation:player.rotation.y,carX:car.position.x,carZ:car.position.z,carRotation:car.rotation.y,inCar}));}catch(e){console.warn('Save failed',e);}}
+function loadSavedGame(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!s)return;const ni=document.getElementById('playerName');if(typeof s.name==='string'&&s.name.trim())ni.value=s.name.slice(0,18);if(Number.isFinite(s.money))money=Math.max(0,Math.floor(s.money));if(Number.isFinite(s.playerX)&&Number.isFinite(s.playerZ))player.position.set(s.playerX,0,s.playerZ);if(Number.isFinite(s.playerRotation))player.rotation.y=s.playerRotation;if(Number.isFinite(s.carX)&&Number.isFinite(s.carZ))car.position.set(s.carX,0,s.carZ);if(Number.isFinite(s.carRotation))car.rotation.y=s.carRotation;inCar=s.inCar===true;player.visible=!inCar;document.getElementById('money').textContent=money;}catch(e){console.warn('Load failed',e);}}
+loadSavedGame();
+window.addEventListener('beforeunload',saveGame);window.addEventListener('pagehide',saveGame);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame();});
+document.getElementById('playerName').addEventListener('input',saveGame);
+
 let cameraYaw=0,cameraPitch=.32,cameraDistance=11;
 const keys={};
 let touchForward=0,touchSide=0,touchSprint=false;
@@ -448,10 +501,10 @@ function jump(){if(grounded&&!inCar&&!insideBuilding){vertical=7;grounded=false;
 function interact(){
  if(!running||paused)return;
  if(insideBuilding){leaveInterior();return;}
- if(inCar){inCar=false;player.visible=true;player.position.copy(car.position).add(new THREE.Vector3(3,0,0));return;}
+ if(inCar){inCar=false;player.visible=true;player.position.copy(car.position).add(new THREE.Vector3(3,0,0));saveGame();return;}
  const b=nearbyBuilding();
  if(b){enterInterior(b);return;}
- if(player.position.distanceTo(car.position)<5){inCar=true;player.visible=false;hint('سوار ماشین شدی؛ با WASD رانندگی کن');return;}
+ if(player.position.distanceTo(car.position)<5){inCar=true;player.visible=false;hint('سوار ماشین شدی؛ با WASD رانندگی کن');saveGame();return;}
  hint('به در فروشگاه، کافه یا ماشین نزدیک شو و E بزن');
 }
 
@@ -530,7 +583,7 @@ document.getElementById('startBtn').onclick=()=>{
  document.getElementById('start').style.display='none';document.getElementById('hud').style.display='block';
  const isTouchDevice=('ontouchstart' in window)||navigator.maxTouchPoints>0||matchMedia('(max-width:700px)').matches;
  if(isTouchDevice){mobileControls.style.display='block';}
- running=true;clock.start();connectMultiplayer();
+ running=true;clock.start();saveGame();connectMultiplayer();
  hint(isTouchDevice?'جوی‌استیک چپ: حرکت · سمت راست: چرخش دوربین':'WASD حرکت · کلیک راست را نگه دار و موس را بکش تا دوربین بچرخد');
 };
 function togglePause(){
@@ -607,7 +660,7 @@ function update(dt){
  camera.position.lerp(desiredCamera,1-Math.exp(-6*dt));camera.lookAt(focus);
  // مأموریت
  if(actor.position.distanceTo(target)<5){
-  money+=250;document.getElementById('money').textContent=money;
+  money+=250;document.getElementById('money').textContent=money;saveGame();
   const roadChoice=()=>Math.round((Math.random()*7-3.5))*40;
   target.set(roadChoice()+(Math.random()-.5)*4,0,roadChoice()+(Math.random()-.5)*4);
   marker.position.copy(target);document.getElementById('mission').innerHTML='✅ مأموریت انجام شد!<br>🎁 $250 گرفتی؛ به نشان بعدی برو';
