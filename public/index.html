@@ -362,33 +362,83 @@ function makeRemoteCar(){
  scene.add(g);g.visible=false;return g;
 }
 
+let reconnectTimer = null;
+let reconnectDelay = 1500;
+let manuallyStopped = false;
+
+function getClientKey(){
+ try {
+  let key=localStorage.getItem('iranShahrClientKeyV1');
+  if(!key){
+   key=(crypto.randomUUID?crypto.randomUUID():('client-'+Date.now()+'-'+Math.random().toString(16).slice(2)));
+   localStorage.setItem('iranShahrClientKeyV1',key);
+  }
+  return key;
+ } catch(e) {
+  return 'temporary-'+Math.random().toString(16).slice(2)+'-'+Date.now();
+ }
+}
+const clientKey=getClientKey();
+
+function scheduleReconnect(){
+ if(!running||manuallyStopped||reconnectTimer)return;
+ onlineStatus.textContent='⚠ اتصال قطع شد؛ تلاش برای اتصال مجدد...';
+ reconnectTimer=setTimeout(()=>{
+  reconnectTimer=null;
+  connectMultiplayer();
+ },reconnectDelay);
+ reconnectDelay=Math.min(reconnectDelay*1.7,15000);
+}
+
 function connectMultiplayer(){
+ if(!running||manuallyStopped)return;
+ if(multiplayerSocket && (multiplayerSocket.readyState===WebSocket.OPEN || multiplayerSocket.readyState===WebSocket.CONNECTING))return;
+
  const scheme=location.protocol==='https:'?'wss':'ws';
  const url=`${scheme}://${location.host}`;
+ let socket;
  try{
-  multiplayerSocket=new WebSocket(url);
+  socket=new WebSocket(url);
+  multiplayerSocket=socket;
   onlineStatus.textContent='🌐 اتصال به سرور...';
-  multiplayerSocket.addEventListener('open',()=>{
+
+  socket.addEventListener('open',()=>{
+   if(multiplayerSocket!==socket)return;
    const name=(document.getElementById('playerName').value||'بازیکن').trim().slice(0,18);
-   multiplayerSocket.send(JSON.stringify({type:'join',name:name||'بازیکن'}));
-   onlineStatus.textContent='🌐 متصل به شهر آنلاین';
+   socket.send(JSON.stringify({type:'join',name:name||'بازیکن',clientKey}));
+   onlineStatus.textContent='🌐 در حال ورود به شهر آنلاین...';
   });
-  multiplayerSocket.addEventListener('message',ev=>{
+
+  socket.addEventListener('message',ev=>{
+   if(multiplayerSocket!==socket)return;
    let msg;try{msg=JSON.parse(ev.data)}catch{return}
-   if(msg.type==='welcome'){localPlayerId=msg.id;applyNetworkSnapshot(msg.players||[]);}
+   if(msg.type==='welcome'){
+    localPlayerId=msg.id;
+    reconnectDelay=1500;
+    onlineStatus.textContent='🌐 متصل به شهر آنلاین';
+    applyNetworkSnapshot(msg.players||[]);
+   }
    if(msg.type==='snapshot')applyNetworkSnapshot(msg.players||[]);
    if(msg.type==='chat')addChatMessage(msg.name,msg.text,false,msg.messageId);
   });
-  multiplayerSocket.addEventListener('close',()=>{
-   localPlayerId=null;
-   onlineStatus.textContent='⚠ اتصال قطع شد؛ صفحه را تازه‌سازی کن';
-  });
-  multiplayerSocket.addEventListener('error',()=>{
-   onlineStatus.textContent='⚠ سرور آنلاین در دسترس نیست';
-  });
- }catch(e){onlineStatus.textContent='⚠ اتصال آنلاین ناموفق بود';}
-}
 
+  socket.addEventListener('close',()=>{
+   if(multiplayerSocket!==socket)return;
+   localPlayerId=null;
+   multiplayerSocket=null;
+   scheduleReconnect();
+  });
+
+  socket.addEventListener('error',()=>{
+   if(multiplayerSocket===socket){
+    onlineStatus.textContent='⚠ خطای ارتباط؛ تلاش برای اتصال مجدد...';
+   }
+  });
+ }catch(e){
+  onlineStatus.textContent='⚠ اتصال آنلاین ناموفق بود؛ تلاش دوباره...';
+  scheduleReconnect();
+ }
+}
 function applyNetworkSnapshot(players){
  const seen=new Set();
  for(const p of players){
@@ -428,8 +478,12 @@ function updateOnlinePlayers(dt){
   if(now-lastSaveAt>1000){saveGame();lastSaveAt=now;}
   if(now-lastNetworkSend>100){
    const actor=inCar?car:player;
-   multiplayerSocket.send(JSON.stringify({type:'state',x:actor.position.x,z:actor.position.z,rotation:actor.rotation.y,inCar:inCar}));
-   lastNetworkSend=now;
+   try{
+    multiplayerSocket.send(JSON.stringify({type:'state',x:actor.position.x,z:actor.position.z,rotation:actor.rotation.y,inCar:inCar}));
+    lastNetworkSend=now;
+   }catch(e){
+    onlineStatus.textContent='⚠ ارسال وضعیت ناموفق بود؛ اتصال در حال بازیابی است';
+   }
   }
  }
 }
