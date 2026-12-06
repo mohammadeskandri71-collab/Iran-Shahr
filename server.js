@@ -1,3 +1,4 @@
+
 const express = require("express");
 const http = require("http");
 const WebSocket = require("ws");
@@ -7,9 +8,12 @@ const path = require("path");
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server, maxPayload: 2048 });
+
 const players = new Map();
+const sessions = new Map();
 
 const HEARTBEAT_MS = 30000;
+const SNAPSHOT_MS = 150;
 
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -22,6 +26,12 @@ function cleanName(value) {
     .replace(/[<>]/g, "")
     .trim()
     .slice(0, 18) || "بازیکن";
+}
+
+function cleanClientKey(value) {
+  return String(value || "")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 80);
 }
 
 function snapshot() {
@@ -43,13 +53,30 @@ function broadcast() {
 
   for (const ws of wss.clients) {
     if (ws.readyState === WebSocket.OPEN && ws.joined) {
-      ws.send(data);
+      try {
+        ws.send(data);
+      } catch {}
     }
   }
 }
 
+function removePlayerIfOwned(ws) {
+  const p = players.get(ws.id);
+
+  if (p && p.ws === ws) {
+    players.delete(ws.id);
+
+    if (p.clientKey && sessions.get(p.clientKey) === ws) {
+      sessions.delete(p.clientKey);
+    }
+
+    broadcast();
+  }
+}
+
 wss.on("connection", ws => {
-  ws.id = crypto.randomUUID();
+  ws.id = null;
+  ws.clientKey = null;
   ws.joined = false;
   ws.isAlive = true;
 
@@ -69,21 +96,51 @@ wss.on("connection", ws => {
     if (!msg || typeof msg !== "object") return;
 
     if (msg.type === "join" && !ws.joined) {
+      const clientKey = cleanClientKey(msg.clientKey);
+
+      if (!clientKey) {
+        ws.close(1008, "Missing client key");
+        return;
+      }
+
+      const previousSocket = sessions.get(clientKey);
+
+      if (previousSocket && previousSocket !== ws) {
+        previousSocket.terminate();
+      }
+
+      const oldPlayer = [...players.values()]
+        .find(p => p.clientKey === clientKey);
+
+      const id = oldPlayer ? oldPlayer.id : crypto.randomUUID();
+
+      ws.id = id;
+      ws.clientKey = clientKey;
       ws.joined = true;
 
-      players.set(ws.id, {
-        id: ws.id,
-        name: cleanName(msg.name),
+      sessions.set(clientKey, ws);
+
+      const playerData = oldPlayer || {
+        id,
+        clientKey,
         x: 0,
         z: 0,
         rotation: 0,
         inCar: false
+      };
+
+      players.set(id, {
+        ...playerData,
+        id,
+        clientKey,
+        name: cleanName(msg.name),
+        ws
       });
 
       ws.send(JSON.stringify({
         type: "welcome",
-        id: ws.id,
-        players: snapshot().filter(p => p.id !== ws.id)
+        id,
+        players: snapshot().filter(p => p.id !== id)
       }));
 
       broadcast();
@@ -104,7 +161,8 @@ wss.on("connection", ws => {
       if (!text) return;
 
       const sender = players.get(ws.id);
-      if (!sender) return;
+
+      if (!sender || sender.ws !== ws) return;
 
       const packet = JSON.stringify({
         type: "chat",
@@ -122,7 +180,9 @@ wss.on("connection", ws => {
           client.readyState === WebSocket.OPEN &&
           client.joined
         ) {
-          client.send(packet);
+          try {
+            client.send(packet);
+          } catch {}
         }
       }
 
@@ -131,7 +191,8 @@ wss.on("connection", ws => {
 
     if (msg.type === "state" && ws.joined) {
       const p = players.get(ws.id);
-      if (!p) return;
+
+      if (!p || p.ws !== ws) return;
 
       const x = Number(msg.x);
       const z = Number(msg.z);
@@ -146,21 +207,14 @@ wss.on("connection", ws => {
     }
   });
 
-  ws.on("close", () => {
-    players.delete(ws.id);
-    broadcast();
-  });
-
-  ws.on("error", () => {
-    players.delete(ws.id);
-    broadcast();
-  });
+  ws.on("close", () => removePlayerIfOwned(ws));
+  ws.on("error", () => removePlayerIfOwned(ws));
 });
 
 function heartbeat() {
   for (const ws of wss.clients) {
     if (ws.isAlive === false) {
-      players.delete(ws.id);
+      removePlayerIfOwned(ws);
       ws.terminate();
       continue;
     }
@@ -170,16 +224,14 @@ function heartbeat() {
     try {
       ws.ping();
     } catch {
-      players.delete(ws.id);
+      removePlayerIfOwned(ws);
       ws.terminate();
     }
   }
-
-  broadcast();
 }
 
 setInterval(heartbeat, HEARTBEAT_MS);
-setInterval(broadcast, 100);
+setInterval(broadcast, SNAPSHOT_MS);
 
 const port = process.env.PORT || 3000;
 
