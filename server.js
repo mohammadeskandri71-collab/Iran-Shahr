@@ -15,11 +15,14 @@ app.get("/health", (_req, res) => res.json({ ok: true, players: players.size }))
 function cleanName(value) {
   return String(value || "بازیکن").replace(/[<>]/g, "").trim().slice(0, 18) || "بازیکن";
 }
+
 function snapshot() {
   return [...players.values()].map(p => ({
-    id: p.id, name: p.name, x: p.x, z: p.z, rotation: p.rotation
+    id: p.id, name: p.name, x: p.x, z: p.z,
+    rotation: p.rotation, inCar: p.inCar
   }));
 }
+
 function broadcast() {
   const data = JSON.stringify({ type: "snapshot", players: snapshot() });
   for (const ws of wss.clients) {
@@ -39,13 +42,31 @@ wss.on("connection", (ws) => {
     if (msg.type === "join" && !ws.joined) {
       ws.joined = true;
       players.set(ws.id, {
-        id: ws.id, name: cleanName(msg.name), x: 0, z: 0, rotation: 0
+        id: ws.id, name: cleanName(msg.name),
+        x: 0, z: 0, rotation: 0, inCar: false
       });
       ws.send(JSON.stringify({
         type: "welcome", id: ws.id,
         players: snapshot().filter(p => p.id !== ws.id)
       }));
       broadcast();
+      return;
+    }
+
+    if (msg.type === "chat" && ws.joined) {
+      const now = Date.now();
+      if (now - (ws.lastChatAt || 0) < 500) return;
+      ws.lastChatAt = now;
+      const text = String(msg.text || "").replace(/[<>]/g, "").trim().slice(0, 240);
+      if (!text) return;
+      const sender = players.get(ws.id);
+      if (!sender) return;
+      const packet = JSON.stringify({
+        type: "chat", id: ws.id, name: sender.name, text, time: now
+      });
+      for (const client of wss.clients) {
+        if (client.readyState === WebSocket.OPEN && client.joined) client.send(packet);
+      }
       return;
     }
 
@@ -57,6 +78,7 @@ wss.on("connection", (ws) => {
       p.x = Math.max(-180, Math.min(180, x));
       p.z = Math.max(-180, Math.min(180, z));
       p.rotation = Math.max(-1000, Math.min(1000, rotation));
+      p.inCar = msg.inCar === true;
     }
   });
 
