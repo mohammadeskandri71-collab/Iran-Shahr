@@ -1,0 +1,15 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "iran-shahr.onrender",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "iran-shahr.onrender",
+  "start_url": "/",
+  "theme_color": "#ffffff",
+  "categories": [
+    "entertainment",
+    "games"
+  ]
+}
