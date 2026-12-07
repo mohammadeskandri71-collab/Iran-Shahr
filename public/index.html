@@ -19,7 +19,7 @@ button.secondary{background:#263e53}
 .hudbox{background:#071521df;border:1px solid #547085;border-radius:11px;padding:9px 13px;font-size:12px;line-height:1.8}
 #cash{color:#68f5a1;font-weight:bold}
 #mission{position:absolute;top:76px;right:12px;background:#071521df;border:1px solid #41627a;border-radius:11px;padding:10px 13px;font-size:12px;line-height:1.8}
-#map{position:absolute;top:76px;left:12px;width:150px;height:150px;background:#183345;border:2px solid #9adcf5;border-radius:12px}
+#map{position:absolute;top:76px;left:12px;width:150px;height:150px;background:#183345;border:2px solid #9adcf5;border-radius:12px;pointer-events:auto;cursor:pointer;z-index:5}
 #hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#071521dd;border:1px solid #49667c;border-radius:10px;padding:10px 15px;font-size:12px;white-space:nowrap;max-width:90vw;text-align:center}
 #help{position:absolute;bottom:15px;right:12px;background:#071521c9;border-radius:10px;padding:9px 12px;font-size:11px;line-height:1.8;color:#d4e4ee}
 #pause,#shopPanel{display:none;background:#000b;z-index:12}
@@ -38,6 +38,18 @@ button.secondary{background:#263e53}
 #chatForm{display:flex;gap:6px}
 #chatInput{min-width:0;flex:1;border:1px solid #547085;border-radius:8px;background:#10283a;color:white;padding:9px;font:inherit}
 #chatForm button{padding:8px 12px}
+#phoneToggle{position:absolute;left:12px;bottom:72px;pointer-events:auto;width:54px;height:54px;border-radius:17px;padding:0;background:linear-gradient(145deg,#172b44,#087fa5);border:1px solid #8ce8ff;font-size:25px;box-shadow:0 6px 20px #0008;z-index:10}
+#phonePanel{display:none;position:fixed;left:16px;bottom:136px;width:280px;height:440px;max-height:70vh;background:linear-gradient(160deg,#142c42,#071522);border:3px solid #8da7b7;border-radius:30px;padding:16px;z-index:20;box-shadow:0 18px 55px #000b;pointer-events:auto;overflow:auto}
+#phonePanel .phoneTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;color:#d7f4ff;font-size:13px}
+#phonePanel .phoneApps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.phoneApp{background:#ffffff12;border:1px solid #ffffff24;border-radius:16px;padding:12px 4px;color:#fff;text-align:center;font-size:12px}
+.phoneApp b{display:block;font-size:25px;margin-bottom:7px}
+#phoneContent{display:none;margin-top:12px;background:#ffffff10;border-radius:14px;padding:12px;font-size:12px;line-height:1.9}
+#phoneContent button{width:100%;margin-top:8px}
+#phoneClose{background:#314b60;padding:5px 10px}
+#buyPrideBtn{display:none;width:100%;margin-top:12px;background:linear-gradient(110deg,#c17b16,#e5b638);color:#241600}
+#showroomPrice{font-weight:bold;color:#ffdc76}
+@media(max-width:700px){#phoneToggle{bottom:190px;left:12px}#phonePanel{bottom:250px;left:12px;width:260px;height:410px}#chatToggle{right:12px}}
 @media(max-width:700px){#chatToggle{bottom:190px;right:12px}#chatPanel{bottom:250px;height:230px}}
 
 
@@ -51,7 +63,12 @@ button.secondary{background:#263e53}
 
 @media(max-width:700px){#hint{bottom:170px;max-width:52vw;white-space:normal}#map{top:76px;left:10px}}
 @media(max-width:700px){#help{display:none}#map{width:110px;height:110px}#mission{top:132px;right:12px}#hint{bottom:12px;font-size:10px}}
-canvas{touch-action:none;overscroll-behavior:none}html,body{overscroll-behavior:none;touch-action:pan-x pan-y}</style>
+canvas{touch-action:none;overscroll-behavior:none}html,body{overscroll-behavior:none;touch-action:pan-x pan-y}
+#mapPanel{display:none;position:fixed;inset:0;z-index:30;background:#06111ded;align-items:center;justify-content:center;padding:16px;pointer-events:auto}
+#mapPanel .mapCard{width:min(440px,96vw);max-height:82vh;overflow:auto;background:#102638;border:1px solid #4d7894;border-radius:18px;padding:18px;box-shadow:0 20px 60px #000b}
+.mapDest{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:7px 0;text-align:right;background:#1a3b52}
+#allianceStatus{color:#9fe9ff;font-size:12px;line-height:1.8}
+</style>
 </head>
 <body>
 <div id="mobileControls">
@@ -86,7 +103,19 @@ canvas{touch-action:none;overscroll-behavior:none}html,body{overscroll-behavior:
   <div id="chatMessages"><div class="chatLine">به چت شهر خوش آمدی!</div></div>
   <form id="chatForm"><input id="chatInput" maxlength="240" autocomplete="off" placeholder="پیامت را بنویس..."><button type="submit">ارسال</button></form>
  </div>
+ <button id="phoneToggle" type="button" aria-label="گوشی">📱</button>
 </div>
+<div id="phonePanel">
+ <div class="phoneTop"><b>گوشی من · One UI</b><button id="phoneClose" type="button">✕</button></div>
+ <div style="text-align:center;color:#b9d9ea;margin-bottom:14px">۱۲:۳۰　　●●●　　🔋</div>
+ <div class="phoneApps">
+  <button class="phoneApp" data-app="alliance"><b>🤝</b>اتحاد</button>
+  <button class="phoneApp" data-app="character"><b>🧑‍💻</b>شخصیت</button>
+  <button class="phoneApp" data-app="chat"><b>💬</b>چت شهر</button>
+ </div>
+ <div id="phoneContent"></div>
+</div>
+<div id="mapPanel"><div class="mapCard"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px;color:#75e5ff">🗺 نقشه شهر</b><button id="closeMap" class="secondary">✕</button></div><p class="muted">مقصدت را انتخاب کن تا به ورودی آن مکان بروی.</p><div id="mapDestinations"></div></div></div>
 
 <div id="pause">
  <div class="panel">
@@ -102,6 +131,8 @@ canvas{touch-action:none;overscroll-behavior:none}html,body{overscroll-behavior:
   <div id="shopTitle">فروشگاه</div>
   <p id="shopDesc">برای خرید، یکی از گزینه‌ها را انتخاب کن.</p>
   <div id="shopItems"></div>
+  <button id="programmerWorkBtn" style="display:none;width:100%;margin-top:12px;background:linear-gradient(110deg,#087e9d,#13a77a)">💻 شروع برنامه‌نویسی</button>
+  <button id="buyPrideBtn" style="display:none;width:100%;margin-top:12px">🚗 خرید پراید · ۱۲۰۰ سکه</button>
   <button class="secondary" id="leaveShop" style="width:100%;margin-top:14px">خروج از ساختمان (E)</button>
  </div>
 </div>
@@ -166,7 +197,7 @@ function addBuilding(x,z,w,d,h,index=0,kind='normal',label='ساختمان'){
  const wallColor=kind==='cafe'?0xe8c49a:kind==='hospital'?0xe9edf2:kind==='shop'?0xd9e4a7:kind==='market'?0xf0d4a0:buildingMats[index%buildingMats.length].color;
  const wall=mat(wallColor);
  const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wall);body.position.y=h/2;body.castShadow=true;body.receiveShadow=true;g.add(body);
- const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.5,.6,d+.5),mat(kind==='cafe'?0xb94e36:kind==='hospital'?0x3f83c9:kind==='shop'||kind==='market'?0x4f9b54:0x354453));roof.position.y=h+.3;g.add(roof);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.5,.6,d+.5),mat(kind==='cafe'?0xb94e36:kind==='hospital'?0x3f83c9:kind==='shop'||kind==='market'?0x4f9b54:kind==='showroom'?0x9b6b22:0x354453));roof.position.y=h+.3;g.add(roof);
  const glass=new THREE.MeshStandardMaterial({color:0x9adcf0,emissive:0x1d536b,roughness:.25});
  for(let y=2.5;y<h-1;y+=3){
   for(let xx=-w/2+1.5;xx<w/2-1;xx+=3){
@@ -184,13 +215,18 @@ function addBuilding(x,z,w,d,h,index=0,kind='normal',label='ساختمان'){
  }
  g.position.set(x,0,z);scene.add(g);
  const record={x,z,w,d,h,kind,label,group:g};
+ if(kind!=='normal'){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.15,.16,12,32),new THREE.MeshStandardMaterial({color:0x28e6ff,emissive:0x087d99,emissiveIntensity:1.8}));
+  ring.position.set(x,1.15,z+d/2+1.35);ring.rotation.x=Math.PI/2;scene.add(ring);record.entryRing=ring;
+  const glow=new THREE.PointLight(0x24dfff,2.5,7);glow.position.set(x,1.5,z+d/2+1.35);scene.add(glow);
+ }
  buildings.push(record);
  if(kind!=='normal')specialBuildings.push(record);
  return record;
 }
 
 // بلوک‌های مسکونی و تجاری؛ محل ساختمان‌های ویژه از قبل خالی می‌ماند
-const specialSpots=[{x:20,z:20},{x:100,z:20},{x:-100,z:20},{x:-20,z:-100},{x:60,z:100}];
+const specialSpots=[{x:20,z:20},{x:100,z:20},{x:-100,z:20},{x:-20,z:-100},{x:60,z:100},{x:-100,z:-100}];
 let idx=0;
 for(let x=-100;x<=100;x+=40){
  for(let z=-100;z<=100;z+=40){
@@ -206,6 +242,8 @@ const cafe=addBuilding(20,20,14,11,7,0,'cafe','کافه نارنج');
 const hospital=addBuilding(100,20,16,13,9,1,'hospital','بیمارستان شهر');
 const shop=addBuilding(-100,20,14,11,7,2,'shop','فروشگاه مرکزی');
 const market=addBuilding(60,100,16,12,8,3,'market','سوپرمارکت');
+const company=addBuilding(-20,-100,18,14,9,4,'company','شرکت برنامه‌نویسی ایران‌شهر');
+const showroom=addBuilding(-100,-100,20,15,8,5,'showroom','نمایشگاه خودرو ایران‌شهر');
 
 // جزئیات بیرونی کافه: سایبان، میز و صندلی
 const cafeAwning=new THREE.Mesh(new THREE.BoxGeometry(9,.35,2.2),mat(0xf2d5a0));cafeAwning.position.set(20,5.3,27);scene.add(cafeAwning);
@@ -265,6 +303,9 @@ for(const [leg,x] of [[leftLeg,-.27],[rightLeg,.27]]){
  leg.position.set(x,.78,0);player.add(leg);
 }
 player.userData={leftArm,rightArm,leftLeg,rightLeg};player.position.set(0,0,0);scene.add(player);
+const programmerBadge=new THREE.Mesh(new THREE.BoxGeometry(.38,.22,.06),mat(0xffd45c));programmerBadge.position.set(0,1.63,.34);programmerBadge.visible=false;player.add(programmerBadge);
+let programmerSkinActive=false;
+function toggleProgrammerSkin(){programmerSkinActive=!programmerSkinActive;shirt.color.setHex(programmerSkinActive?0x13a88a:0x2376d9);programmerBadge.visible=programmerSkinActive;hint(programmerSkinActive?'اسکین برنامه‌نویس پوشیده شد':'اسکین برنامه‌نویس درآورده شد');saveGame();}
 
 // --- Iran Shahr online multiplayer ---
 const remotePlayers = new Map();
@@ -418,7 +459,35 @@ function connectMultiplayer(){
     onlineStatus.textContent='🌐 متصل به شهر آنلاین';
     applyNetworkSnapshot(msg.players||[]);
    }
-   if(msg.type==='snapshot')applyNetworkSnapshot(msg.players||[]);
+   // سرور ایران‌شهر وضعیت بازیکن‌ها را با نوع state می‌فرستد.
+   if(msg.type==='state'||msg.type==='snapshot'){
+    applyNetworkSnapshot(msg.players||[]);
+   }
+   if(msg.type==='join' && msg.player){
+    const p=msg.player;
+    if(p.id!==localPlayerId){
+     let g=remotePlayers.get(p.id);
+     if(!g){g=makeRemotePlayer(p.name);remotePlayers.set(p.id,g);}
+     g.userData.target={x:Number(p.x)||0,z:Number(p.z)||0,rotation:Number(p.rotation)||0,inCar:p.inCar===true};
+     if(!g.userData.remoteCar)g.userData.remoteCar=makeRemoteCar();
+    }
+   }
+   if(msg.type==='leave' && msg.id){
+    const g=remotePlayers.get(msg.id);
+    if(g){
+     scene.remove(g);
+     if(g.userData.remoteCar)scene.remove(g.userData.remoteCar);
+     remotePlayers.delete(msg.id);
+    }
+   }
+   if(msg.type==='replaced'){
+    manuallyStopped=true;
+    onlineStatus.textContent='⚠ این حساب از دستگاه دیگری متصل شده است.';
+    socket.close();
+   }
+   if(msg.type==='error'){
+    onlineStatus.textContent='⚠ '+(msg.message||'خطای سرور');
+   }
    if(msg.type==='chat')addChatMessage(msg.name,msg.text,false,msg.messageId);
   });
 
@@ -510,6 +579,8 @@ scene.add(marker);marker.position.copy(target);
 
 // داخل ساختمان‌ها
 let interiorGroup=null,insideBuilding=null;
+let programmerWorking=false,workSeconds=0;
+function toggleProgrammerWork(){if(!insideBuilding||insideBuilding.kind!=='company')return;const deskDistance=Math.hypot(player.position.x-(insideBuilding.x+2),player.position.z-(insideBuilding.z-1.6));if(!programmerWorking&&deskDistance>4.2){hint('برای شروع کار به صندلی و کامپیوتر نزدیک شو');return;}programmerWorking=!programmerWorking;workSeconds=0;document.getElementById('programmerWorkBtn').textContent=programmerWorking?'⏹ توقف کار':'💻 شروع برنامه‌نویسی';hint(programmerWorking?'شروع برنامه‌نویسی؛ هر ۵ ثانیه ۱۰۰ سکه':'کار برنامه‌نویسی متوقف شد');}
 function enterInterior(b){
  if(interiorGroup)scene.remove(interiorGroup);
  interiorGroup=new THREE.Group();scene.add(interiorGroup);
@@ -525,6 +596,37 @@ function enterInterior(b){
    const table=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,.15,12),mat(0x754a2c));table.position.set(b.x-5+i*5,.9,b.z+5);interiorGroup.add(table);
    const seat=new THREE.Mesh(new THREE.BoxGeometry(.8,.8,.8),mat(0x277b9a));seat.position.set(b.x-5+i*5, .4,b.z+6.2);interiorGroup.add(seat);
   }
+ }else if(b.kind==='showroom'){
+  // سکوی نمایش و پراید داخل نمایشگاه
+  const platform=new THREE.Mesh(new THREE.BoxGeometry(10,.35,6),mat(0x344c61));platform.position.set(b.x, .2,b.z+1);interiorGroup.add(platform);
+  const displayCar=new THREE.Group();
+  const displayBody=new THREE.Mesh(new THREE.BoxGeometry(2.35,.82,4.25),mat(0xc9d2d8));displayBody.position.y=1.05;displayCar.add(displayBody);
+  const displayCabin=new THREE.Mesh(new THREE.BoxGeometry(1.75,.82,2.05),mat(0x31566b,.25));displayCabin.position.set(0,1.82,-.18);displayCar.add(displayCabin);
+  const displayWheelMat=mat(0x17191d);
+  for(const wx of [-1.18,1.18])for(const wz of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,16),displayWheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.55,wz);displayCar.add(wheel);}
+  const grille=new THREE.Mesh(new THREE.BoxGeometry(.72,.24,.08),mat(0x303a42));grille.position.set(0,.92,2.14);displayCar.add(grille);
+  for(const hx of [-.78,.78]){const headlamp=new THREE.Mesh(new THREE.BoxGeometry(.48,.22,.08),mat(0xffefb0));headlamp.position.set(hx,1.12,2.16);displayCar.add(headlamp);}
+  const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.2,.18,.18),mat(0x8e989e));bumper.position.set(0,.68,2.18);displayCar.add(bumper);
+  displayCar.position.set(b.x,0,b.z+1);interiorGroup.add(displayCar);
+  const priceCanvas=document.createElement('canvas');priceCanvas.width=512;priceCanvas.height=128;const pc=priceCanvas.getContext('2d');pc.fillStyle='#132638';pc.fillRect(0,0,512,128);pc.fillStyle='#ffe18a';pc.font='bold 46px Tahoma';pc.textAlign='center';pc.fillText('پراید · ۱۲۰۰ سکه',256,78);
+  const priceTexture=new THREE.CanvasTexture(priceCanvas);const priceSign=new THREE.Mesh(new THREE.PlaneGeometry(7,1.8),new THREE.MeshBasicMaterial({map:priceTexture,transparent:true}));priceSign.position.set(b.x,3.8,b.z-4.4);interiorGroup.add(priceSign);
+ }else if(b.kind==='company'){
+  // میز و کامپیوتر برنامه‌نویس
+  const desk=new THREE.Mesh(new THREE.BoxGeometry(5,.25,2.1),mat(0x754b32));desk.position.set(b.x+2,1.15,b.z-1.6);interiorGroup.add(desk);
+  const deskLegMat=mat(0x394858);
+  for(const dx of [-2,2])for(const dz of [-.7,.7]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.16,1.1,.16),deskLegMat);leg.position.set(b.x+2+dx,.55,b.z-1.6+dz);interiorGroup.add(leg);}
+  const monitor=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.2,.16),mat(0x172b3b));monitor.position.set(b.x+2,2,b.z-1.25);interiorGroup.add(monitor);
+  const screen=new THREE.Mesh(new THREE.BoxGeometry(1.55,.9,.035),new THREE.MeshStandardMaterial({color:0x39cfff,emissive:0x087da8,emissiveIntensity:1.4}));screen.position.set(b.x+2,2,b.z-1.15);interiorGroup.add(screen);
+  const keyboard=new THREE.Mesh(new THREE.BoxGeometry(1.25,.08,.42),mat(0x202c38));keyboard.position.set(b.x+2,1.34,b.z-.15);interiorGroup.add(keyboard);
+  const chair=new THREE.Group();const seat=new THREE.Mesh(new THREE.BoxGeometry(1,.18,1),mat(0x246b91));seat.position.y=.9;chair.add(seat);const backrest=new THREE.Mesh(new THREE.BoxGeometry(1,.95,.18),mat(0x246b91));backrest.position.set(0,1.4,-.4);chair.add(backrest);chair.position.set(b.x+2,0,b.z+1);interiorGroup.add(chair);
+  // آب‌سردکن کنار دیوار
+  const cooler=new THREE.Group();const base=new THREE.Mesh(new THREE.BoxGeometry(.85,1.7,.8),mat(0xe5edf2));base.position.y=.9;cooler.add(base);const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.28,.32,.8,14),mat(0x36a9dc,.25));bottle.position.y=2.15;cooler.add(bottle);const tap=new THREE.Mesh(new THREE.BoxGeometry(.12,.22,.12),mat(0x2479a5));tap.position.set(.2,1.45,.43);cooler.add(tap);cooler.position.set(b.x-6.3,0,b.z+3);interiorGroup.add(cooler);
+  // قفسه کتاب و کتاب‌های رنگی
+  const shelf=new THREE.Mesh(new THREE.BoxGeometry(3.5,3.2,.55),mat(0x80502e));shelf.position.set(b.x-5.8,1.65,b.z-4.1);interiorGroup.add(shelf);
+  for(let row=0;row<3;row++){
+   const plank=new THREE.Mesh(new THREE.BoxGeometry(3.55,.12,.7),mat(0x58391f));plank.position.set(b.x-5.8,.65+row*1.05,b.z-3.72);interiorGroup.add(plank);
+   for(let j=0;j<6;j++){const book=new THREE.Mesh(new THREE.BoxGeometry(.35,.72,.42),mat([0xc94f42,0x3278a8,0xdaa93c,0x4b986b,0x8556a5,0xe5e7eb][(j+row)%6]));book.position.set(b.x-7.15+j*.53,1.05+row*1.05,b.z-3.72);interiorGroup.add(book);}
+  }
  }else{
   for(let i=0;i<4;i++){
    const shelf=new THREE.Mesh(new THREE.BoxGeometry(1.3,2.5,1.3),mat(i%2?0xd39a42:0x4b8a64));shelf.position.set(b.x-6+i*4,1.3,b.z-4);interiorGroup.add(shelf);
@@ -533,14 +635,25 @@ function enterInterior(b){
  const ceilingLight=new THREE.PointLight(0xffe6bb,18,24);ceilingLight.position.set(b.x,4.2,b.z+2);interiorGroup.add(ceilingLight);
  player.position.set(b.x,0,b.z+7.5);car.visible=false;player.visible=true;insideBuilding=b;
  document.getElementById('shopTitle').textContent=b.label;
- document.getElementById('shopDesc').textContent=b.kind==='cafe'?'به کافه خوش آمدی؛ خوراکی بخر و انرژی بگیر.':b.kind==='hospital'?'بیمارستان شهر؛ خدمات درمانی و بازیابی انرژی.':'فروشگاه؛ وسایل مورد نیازت را تهیه کن.';
+ document.getElementById('shopDesc').textContent=b.kind==='company'?'شرکت برنامه‌نویسی ایران‌شهر؛ پشت میز کامپیوتر بنشین و کار کن.':b.kind==='showroom'?'نمایشگاه خودرو؛ پراید را ببین و با پرداخت ۱۲۰۰ سکه صاحبش شو.':b.kind==='cafe'?'به کافه خوش آمدی؛ خوراکی بخر و انرژی بگیر.':b.kind==='hospital'?'بیمارستان شهر؛ خدمات درمانی و بازیابی انرژی.':'فروشگاه؛ وسایل مورد نیازت را تهیه کن.';
+ const workBtn=document.getElementById('programmerWorkBtn');workBtn.style.display=b.kind==='company'?'block':'none';workBtn.textContent='💻 شروع برنامه‌نویسی';document.getElementById('buyPrideBtn').style.display='none';document.getElementById('buyPrideBtn').textContent=ownedPride?'✅ پراید خریداری شده':'🚗 خرید پراید · ۱۲۰۰ سکه';programmerWorking=false;workSeconds=0;
  buildShopItems(b);
  document.getElementById('shopPanel').style.display='flex';
- hint('داخل '+b.label+' هستی؛ برای خروج E را بزن');
+ const shopPanelEl=document.getElementById('shopPanel');
+ const panelEl=shopPanelEl.querySelector('.panel');
+ if(b.kind==='company'||b.kind==='showroom'){
+  shopPanelEl.style.background='transparent';shopPanelEl.style.pointerEvents='none';
+  shopPanelEl.style.justifyContent='flex-end';shopPanelEl.style.alignItems='flex-start';
+  panelEl.style.pointerEvents='auto';panelEl.style.width='min(310px,82vw)';panelEl.style.margin='72px 14px 0 0';panelEl.style.padding='16px';
+ }else{
+  shopPanelEl.style.background='#000b';shopPanelEl.style.pointerEvents='auto';shopPanelEl.style.justifyContent='center';shopPanelEl.style.alignItems='center';
+  panelEl.style.width='min(480px,95vw)';panelEl.style.margin='0';panelEl.style.padding='25px';
+ }
+ hint(b.kind==='showroom'?'به پراید نزدیک شو تا گزینه خرید ظاهر شود':b.kind==='company'?'داخل شرکت هستی؛ به کامپیوتر نزدیک شو':'داخل '+b.label+' هستی؛ برای خروج E را بزن');
 }
 function buildShopItems(b){
  const root=document.getElementById('shopItems');root.innerHTML='';
- const items=b.kind==='cafe'?[['☕ قهوه',35],['🥪 ساندویچ',55],['🍰 کیک',45]]:b.kind==='hospital'?[['🩺 معاینه',80],['💊 دارو',45]]:[['🥤 نوشیدنی',20],['🍫 خوراکی',25],['🎒 کوله‌پشتی',120],['🧢 کلاه',75]];
+ const items=(b.kind==='company'||b.kind==='showroom')?[]:b.kind==='cafe'?[['☕ قهوه',35],['🥪 ساندویچ',55],['🍰 کیک',45]]:b.kind==='hospital'?[['🩺 معاینه',80],['💊 دارو',45]]:[['🥤 نوشیدنی',20],['🍫 خوراکی',25],['🎒 کوله‌پشتی',120],['🧢 کلاه',75]];
  for(const [name,price] of items){
   const el=document.createElement('div');el.className='item';el.innerHTML=`${name}<br><b>$${price}</b>`;
   const btn=document.createElement('button');btn.textContent='خرید';btn.onclick=()=>buyItem(price,name);el.appendChild(btn);root.appendChild(el);
@@ -549,8 +662,9 @@ function buildShopItems(b){
 function leaveInterior(){
  if(!insideBuilding)return;
  const b=insideBuilding;
- document.getElementById('shopPanel').style.display='none';
+ document.getElementById('shopPanel').style.display='none';document.getElementById('shopPanel').style.background='';document.getElementById('shopPanel').style.pointerEvents='';
  if(interiorGroup){scene.remove(interiorGroup);interiorGroup=null;}
+ programmerWorking=false;workSeconds=0;
  player.position.set(b.x,0,b.z+b.d/2+3);insideBuilding=null;car.visible=true;hint('از ساختمان خارج شدی');
 }
 function buyItem(price,name){
@@ -580,6 +694,8 @@ function nearbyBuilding(){
 
 // وضعیت و کنترل‌ها
 let running=false,paused=false,inCar=false,money=500,sprint=false,vertical=0,grounded=true,time=0;
+let ownedPride=false;
+function buyPride(){if(ownedPride){hint('این پراید را قبلاً خریدی؛ ماشینت آماده است');return;}if(money<1200){hint('برای خرید پراید ۱۲۰۰ سکه لازم داری؛ پولت کافی نیست');return;}money-=1200;ownedPride=true;car.position.set(showroom.x+6,0,showroom.z+showroom.d/2+5);document.getElementById('money').textContent=money;document.getElementById('buyPrideBtn').textContent='✅ پراید خریداری شد';carBody.material.color.setHex(0xc7d1d7);cabin.material.color.setHex(0x31566b);hint('تبریک! پراید به گاراژت اضافه شد');saveGame();}
 const SAVE_KEY='iranShahrSaveV2';
 let lastSaveAt=0;
 function loadSavedGame(){
@@ -594,6 +710,8 @@ function loadSavedGame(){
   if(Number.isFinite(s.carX)&&Number.isFinite(s.carZ))car.position.set(s.carX,0,s.carZ);
   if(Number.isFinite(s.carRotation))car.rotation.y=s.carRotation;
   if(s.inCar===true){inCar=true;player.visible=false;}
+  programmerSkinActive=s.programmerSkinActive===true;if(programmerSkinActive){shirt.color.setHex(0x13a88a);programmerBadge.visible=true;}
+  ownedPride=s.ownedPride===true;if(ownedPride){carBody.material.color.setHex(0xc7d1d7);cabin.material.color.setHex(0x31566b);}
   document.getElementById('money').textContent=money;
  }catch(e){console.warn('Save could not be loaded',e);}
 }
@@ -605,7 +723,7 @@ function saveGame(){
   const data={
    name:(document.getElementById('playerName').value||'بازیکن').trim().slice(0,18),
    money,playerX:playerPos.x,playerZ:playerPos.z,playerRotation:player.rotation.y,
-   carX:car.position.x,carZ:car.position.z,carRotation:car.rotation.y,inCar
+   carX:car.position.x,carZ:car.position.z,carRotation:car.rotation.y,inCar,ownedPride,programmerSkinActive
   };
   localStorage.setItem(SAVE_KEY,JSON.stringify(data));
  }catch(e){console.warn('Save could not be stored',e);}
@@ -635,12 +753,17 @@ window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key.toL
 function jump(){if(grounded&&!inCar&&!insideBuilding){vertical=7;grounded=false;}}
 function interact(){
  if(!running||paused)return;
- if(insideBuilding){leaveInterior();return;}
+ if(insideBuilding){
+  const b=insideBuilding;
+  if(b.kind==='company'){const d=Math.hypot(player.position.x-(b.x+2),player.position.z-(b.z-1.6));if(d<4.2){toggleProgrammerWork();return;}const exitD=Math.hypot(player.position.x-b.x,player.position.z-(b.z+b.d/2+1.2));if(exitD<4.5){leaveInterior();return;}hint('برای کار با کامپیوتر نزدیک میز شو؛ برای خروج به حلقه کنار در برو');return;}
+  if(b.kind==='showroom'){const d=Math.hypot(player.position.x-b.x,player.position.z-(b.z+1));if(d<4.5){buyPride();return;}const exitD=Math.hypot(player.position.x-b.x,player.position.z-(b.z+b.d/2+1.2));if(exitD<4.5){leaveInterior();return;}hint('برای خرید کنار پراید برو؛ برای خروج به حلقه کنار در برو');return;}
+  leaveInterior();return;
+ }
  if(inCar){inCar=false;player.visible=true;player.position.copy(car.position).add(new THREE.Vector3(3,0,0));saveGame();return;}
  const b=nearbyBuilding();
  if(b){enterInterior(b);return;}
- if(player.position.distanceTo(car.position)<5){inCar=true;player.visible=false;hint('سوار ماشین شدی؛ با WASD رانندگی کن');saveGame();return;}
- hint('به در فروشگاه، کافه یا ماشین نزدیک شو و E بزن');
+ if(player.position.distanceTo(car.position)<5){if(!ownedPride){hint('اول پراید را از نمایشگاه بخر!');return;}inCar=true;player.visible=false;hint('سوار پراید شدی؛ با WASD رانندگی کن');saveGame();return;}
+ hint('به حلقه درِ ساختمان یا پراید نزدیک شو و E بزن');
 }
 
 // چرخش دوربین با کلیک راست و اسکرول برای زوم
@@ -728,15 +851,42 @@ function togglePause(){
 document.getElementById('resumeBtn').onclick=togglePause;
 document.getElementById('restartBtn').onclick=()=>location.reload();
 document.getElementById('leaveShop').onclick=leaveInterior;
+document.getElementById('programmerWorkBtn').onclick=toggleProgrammerWork;
+const phonePanel=document.getElementById('phonePanel'),phoneContent=document.getElementById('phoneContent');
+document.getElementById('phoneToggle').onclick=()=>{phonePanel.style.display=phonePanel.style.display==='block'?'none':'block';};
+document.getElementById('phoneClose').onclick=()=>phonePanel.style.display='none';
+document.querySelectorAll('.phoneApp').forEach(btn=>btn.addEventListener('click',()=>{
+ const app=btn.dataset.app;phoneContent.style.display='block';
+ if(app==='character')phoneContent.innerHTML='<b>شخصیت برنامه‌نویس</b><div style="margin:10px auto;width:76px;height:100px;border-radius:16px;background:linear-gradient(#13a88a 0 58%,#25364a 58%);display:flex;align-items:flex-start;justify-content:center;padding-top:8px;font-size:34px">🧑‍💻</div><div>لباس مخصوص برنامه‌نویس</div><button id="useProgrammerSkin">'+(programmerSkinActive?'درآوردن اسکین':'پوشیدن اسکین برنامه‌نویس')+'</button>';
+ else if(app==='alliance'){
+  const savedAlliance=localStorage.getItem('iranShahrAllianceName')||'';
+  phoneContent.innerHTML='<b>🤝 اتحاد</b><div id="allianceStatus">'+(savedAlliance?'عضو اتحاد «'+savedAlliance.replace(/[&<>"']/g,'')+'» هستی.':'هنوز عضو اتحادی نیستی.')+'</div>'+(savedAlliance?'':'<input id="allianceNameInput" maxlength="20" placeholder="نام اتحاد" style="width:100%;margin-top:10px;padding:10px;border-radius:9px;background:#071521;color:white;border:1px solid #55758b"><button id="createAllianceBtn">ساخت اتحاد · ۳۰۰۰ سکه</button>')+'<button id="allianceCloseInfo" class="secondary">بستن</button>';
+  const createBtn=document.getElementById('createAllianceBtn');if(createBtn)createBtn.onclick=()=>{const nm=(document.getElementById('allianceNameInput').value||'').trim().slice(0,20);if(!nm){document.getElementById('allianceStatus').textContent='اول نام اتحاد را وارد کن.';return;}if(money<3000){document.getElementById('allianceStatus').textContent='برای ساخت اتحاد ۳۰۰۰ سکه لازم داری؛ موجودی کافی نیست.';return;}money-=3000;document.getElementById('money').textContent=money;localStorage.setItem('iranShahrAllianceName',nm);saveGame();phoneContent.innerHTML='<b>🤝 اتحاد '+nm.replace(/[&<>"']/g,'')+'</b><p id="allianceStatus">اتحاد ساخته شد! ساخت اتحاد ۳۰۰۰ سکه هزینه داشت.</p><button id="allianceCloseInfo" class="secondary">بستن</button>';document.getElementById('allianceCloseInfo').onclick=()=>phoneContent.style.display='none';};
+ }
+ else phoneContent.innerHTML='<b>💬 چت شهر</b><p>چت عمومی بازی را باز کن و با بازیکنان شهر گفت‌وگو کن.</p><button id="openCityChat">باز کردن چت شهر</button>';
+ const skinBtn=document.getElementById('useProgrammerSkin');if(skinBtn)skinBtn.onclick=()=>{toggleProgrammerSkin();phonePanel.style.display='none';};
+ const chatBtn=document.getElementById('openCityChat');if(chatBtn)chatBtn.onclick=()=>{document.getElementById('chatPanel').style.display='flex';phonePanel.style.display='none';};
+ const closeBtn=document.getElementById('allianceCloseInfo');if(closeBtn)closeBtn.onclick=()=>{phoneContent.style.display='none';};
+}));
+document.getElementById('buyPrideBtn').onclick=buyPride;
 
 // نقشه کوچک
 const map=document.getElementById('map'),ctx=map.getContext('2d');
 function drawMap(){
  ctx.fillStyle='#29483b';ctx.fillRect(0,0,180,180);ctx.strokeStyle='#a5b0b3';ctx.lineWidth=7;
  for(let i=-4;i<=4;i++){const p=90+i*20;ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,180);ctx.stroke();ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(180,p);ctx.stroke();}
+ ctx.fillStyle='#29e6ff';ctx.fillRect(90+company.x/360*180-3,90+company.z/360*180-3,7,7);ctx.fillStyle='#ffcf54';ctx.fillRect(90+showroom.x/360*180-3,90+showroom.z/360*180-3,7,7);
  const p=inCar?car.position:player.position;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(90+p.x/360*180,90+p.z/360*180,5,0,Math.PI*2);ctx.fill();
  ctx.fillStyle='#00eaff';ctx.beginPath();ctx.arc(90+target.x/360*180,90+target.z/360*180,5,0,Math.PI*2);ctx.fill();
 }
+
+
+// انتخاب مقصد از روی نقشه
+const mapPanel=document.getElementById('mapPanel');
+const destinationList=[cafe,hospital,shop,market,company,showroom];
+function openMapPicker(){const root=document.getElementById('mapDestinations');root.innerHTML='';for(const b of destinationList){const btn=document.createElement('button');btn.className='mapDest';btn.innerHTML='<span>'+({cafe:'☕',hospital:'🏥',shop:'🛍️',market:'🛒',company:'💻',showroom:'🚗'}[b.kind]||'📍')+' '+b.label+'</span><b>رفتن ←</b>';btn.onclick=()=>{if(insideBuilding)leaveInterior();inCar=false;player.visible=true;car.visible=true;player.position.set(b.x,0,b.z+b.d/2+4);player.rotation.y=Math.PI;cameraYaw=0;mapPanel.style.display='none';hint('به '+b.label+' رسیدی؛ برای ورود به حلقه در نزدیک شو و E بزن');saveGame();};root.appendChild(btn);}mapPanel.style.display='flex';}
+document.getElementById('map').addEventListener('click',openMapPicker);
+document.getElementById('closeMap').onclick=()=>mapPanel.style.display='none';
 
 // روز و شب
 function dayNight(dt){
@@ -749,6 +899,10 @@ function dayNight(dt){
 
 const desiredCamera=new THREE.Vector3();
 function update(dt){
+ // ورود خودکار وقتی بازیکن وارد حلقه در می‌شود
+ if(!insideBuilding&&!inCar){const door=nearbyBuilding();if(door&&Math.hypot(player.position.x-door.x,player.position.z-(door.z+door.d/2+1.2))<1.75)enterInterior(door);}
+ if(insideBuilding&&insideBuilding.kind==='showroom'){const nearDisplay=Math.hypot(player.position.x-insideBuilding.x,player.position.z-(insideBuilding.z+1))<4.2;document.getElementById('buyPrideBtn').style.display=nearDisplay?'block':'none';if(nearDisplay&&!ownedPride)hint('پراید را انتخاب کن · خرید با E یا دکمه ۱۲۰۰ سکه');}
+ if(insideBuilding&&insideBuilding.kind==='company'&&programmerWorking){const deskDistance=Math.hypot(player.position.x-(insideBuilding.x+2),player.position.z-(insideBuilding.z-1.6));if(deskDistance>4.5){programmerWorking=false;workSeconds=0;document.getElementById('programmerWorkBtn').textContent='💻 شروع برنامه‌نویسی';hint('از کامپیوتر دور شدی؛ کار متوقف شد');}else workSeconds+=dt;if(workSeconds>=5){const earned=Math.floor(workSeconds/5)*100;workSeconds%=5;money+=earned;document.getElementById('money').textContent=money;saveGame();hint('حقوق برنامه‌نویسی: +'+earned+' سکه');}}
  if(insideBuilding){
   const speed=4.5;
   let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+touchForward;
@@ -800,9 +954,11 @@ function update(dt){
   target.set(roadChoice()+(Math.random()-.5)*4,0,roadChoice()+(Math.random()-.5)*4);
   marker.position.copy(target);document.getElementById('mission').innerHTML='✅ مأموریت انجام شد!<br>🎁 $250 گرفتی؛ به نشان بعدی برو';
  }
- const near=nearbyBuilding();
- if(near)hint('برای ورود به '+near.label+' کلید E را بزن');
- else if(!inCar&&player.position.distanceTo(car.position)<5)hint('برای سوار شدن به ماشین E را بزن');
+ const near=insideBuilding?null:nearbyBuilding();
+ if(near)hint('🟢 کنار حلقه ورودی '+near.label+' هستی؛ برای ورود E بزن');
+ else if(insideBuilding&&insideBuilding.kind==='company'&&Math.hypot(player.position.x-(insideBuilding.x+2),player.position.z-(insideBuilding.z-1.6))<4.2)hint(programmerWorking?'برای توقف کار E بزن':'برای شروع برنامه‌نویسی E بزن');
+ else if(insideBuilding&&Math.hypot(player.position.x-insideBuilding.x,player.position.z-(insideBuilding.z+insideBuilding.d/2+1.2))<4.5)hint('برای خروج از حلقه کنار در E بزن');
+ else if(!inCar&&player.position.distanceTo(car.position)<5)hint(ownedPride?'برای سوار شدن به پراید E بزن':'برای خرید پراید به نمایشگاه برو');
  drawMap();dayNight(dt);
 }
 
