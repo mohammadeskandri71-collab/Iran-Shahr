@@ -1,37 +1,53 @@
 
-const express = require("express");
-const http = require("http");
-const WebSocket = require("ws");
-const crypto = require("crypto");
-const path = require("path");
+const express = require('express');
+const http = require('http');
+const WebSocket = require('ws');
+const crypto = require('crypto');
+const path = require('path');
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server, maxPayload: 2048 });
+const wss = new WebSocket.Server({
+  server,
+  maxPayload: 16 * 1024
+});
 
+const PORT = process.env.PORT || 3000;
 const players = new Map();
 const sessions = new Map();
 
 const HEARTBEAT_MS = 30000;
 const SNAPSHOT_MS = 150;
 
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(
+  path.join(__dirname, 'public'),
+  { extensions: ['html'] }
+));
 
-app.get("/health", (_req, res) => {
-  res.json({ ok: true, players: players.size });
+app.get('/health', (_req, res) => {
+  res.json({
+    ok: true,
+    players: players.size
+  });
 });
 
 function cleanName(value) {
-  return String(value || "بازیکن")
-    .replace(/[<>]/g, "")
+  return String(value || 'بازیکن')
+    .replace(/[<>\u0000-\u001f]/g, '')
     .trim()
-    .slice(0, 18) || "بازیکن";
+    .slice(0, 18) || 'بازیکن';
 }
 
 function cleanClientKey(value) {
-  return String(value || "")
-    .replace(/[^a-zA-Z0-9_-]/g, "")
-    .slice(0, 80);
+  return /^[a-zA-Z0-9._:-]{8,120}$/.test(
+    String(value || '')
+  ) ? String(value) : null;
+}
+
+function send(ws, data) {
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(data));
+  }
 }
 
 function snapshot() {
@@ -45,46 +61,47 @@ function snapshot() {
   }));
 }
 
-function broadcast() {
-  const data = JSON.stringify({
-    type: "snapshot",
-    players: snapshot()
-  });
+function broadcast(data, except = null) {
+  const text = JSON.stringify(data);
 
-  for (const ws of wss.clients) {
-    if (ws.readyState === WebSocket.OPEN && ws.joined) {
-      try {
-        ws.send(data);
-      } catch {}
+  for (const client of wss.clients) {
+    if (
+      client !== except &&
+      client.readyState === WebSocket.OPEN
+    ) {
+      client.send(text);
     }
   }
 }
 
-function removePlayerIfOwned(ws) {
-  const p = players.get(ws.id);
+function removePlayer(ws) {
+  const id = ws.playerId;
+  if (!id) return;
 
-  if (p && p.ws === ws) {
-    players.delete(ws.id);
+  const player = players.get(id);
 
-    if (p.clientKey && sessions.get(p.clientKey) === ws) {
-      sessions.delete(p.clientKey);
+  if (player && player.ws === ws) {
+    players.delete(id);
+
+    if (sessions.get(player.clientKey) === id) {
+      sessions.delete(player.clientKey);
     }
 
-    broadcast();
+    broadcast({ type: 'leave', id });
   }
+
+  ws.playerId = null;
 }
 
-wss.on("connection", ws => {
-  ws.id = null;
-  ws.clientKey = null;
-  ws.joined = false;
+wss.on('connection', ws => {
   ws.isAlive = true;
+  ws.lastChatAt = 0;
 
-  ws.on("pong", () => {
+  ws.on('pong', () => {
     ws.isAlive = true;
   });
 
-  ws.on("message", raw => {
+  ws.on('message', raw => {
     let msg;
 
     try {
@@ -93,148 +110,147 @@ wss.on("connection", ws => {
       return;
     }
 
-    if (!msg || typeof msg !== "object") return;
+    if (!msg || typeof msg.type !== 'string') return;
 
-    if (msg.type === "join" && !ws.joined) {
+    if (msg.type === 'join') {
       const clientKey = cleanClientKey(msg.clientKey);
 
       if (!clientKey) {
-        ws.close(1008, "Missing client key");
+        send(ws, {
+          type: 'error',
+          message: 'کلید اتصال نامعتبر است'
+        });
         return;
       }
 
-      const previousSocket = sessions.get(clientKey);
+      const oldId = sessions.get(clientKey);
 
-      if (previousSocket && previousSocket !== ws) {
-        previousSocket.terminate();
+      if (oldId) {
+        const old = players.get(oldId);
+
+        if (old) {
+          send(old.ws, { type: 'replaced' });
+          old.ws.close();
+          players.delete(oldId);
+        }
       }
 
-      const oldPlayer = [...players.values()]
-        .find(p => p.clientKey === clientKey);
+      const id = crypto.randomUUID();
 
-      const id = oldPlayer ? oldPlayer.id : crypto.randomUUID();
-
-      ws.id = id;
-      ws.clientKey = clientKey;
-      ws.joined = true;
-
-      sessions.set(clientKey, ws);
-
-      const playerData = oldPlayer || {
+      const player = {
         id,
+        ws,
         clientKey,
+        name: cleanName(msg.name),
         x: 0,
         z: 0,
         rotation: 0,
         inCar: false
       };
 
-      players.set(id, {
-        ...playerData,
-        id,
-        clientKey,
-        name: cleanName(msg.name),
-        ws
-      });
+      players.set(id, player);
+      sessions.set(clientKey, id);
+      ws.playerId = id;
 
-      ws.send(JSON.stringify({
-        type: "welcome",
+      send(ws, {
+        type: 'welcome',
         id,
         players: snapshot().filter(p => p.id !== id)
-      }));
-
-      broadcast();
-      return;
-    }
-
-    if (msg.type === "chat" && ws.joined) {
-      const now = Date.now();
-
-      if (now - (ws.lastChatAt || 0) < 500) return;
-      ws.lastChatAt = now;
-
-      const text = String(msg.text || "")
-        .replace(/[<>]/g, "")
-        .trim()
-        .slice(0, 240);
-
-      if (!text) return;
-
-      const sender = players.get(ws.id);
-
-      if (!sender || sender.ws !== ws) return;
-
-      const packet = JSON.stringify({
-        type: "chat",
-        id: ws.id,
-        messageId: String(
-          msg.messageId || crypto.randomUUID()
-        ).slice(0, 64),
-        name: sender.name,
-        text,
-        time: now
       });
 
-      for (const client of wss.clients) {
-        if (
-          client.readyState === WebSocket.OPEN &&
-          client.joined
-        ) {
-          try {
-            client.send(packet);
-          } catch {}
+      broadcast({
+        type: 'join',
+        player: {
+          id,
+          name: player.name,
+          x: 0,
+          z: 0,
+          rotation: 0,
+          inCar: false
         }
-      }
+      }, ws);
 
       return;
     }
 
-    if (msg.type === "state" && ws.joined) {
-      const p = players.get(ws.id);
+    const player =
+      ws.playerId && players.get(ws.playerId);
 
-      if (!p || p.ws !== ws) return;
+    if (!player || player.ws !== ws) return;
 
+    if (msg.type === 'state') {
       const x = Number(msg.x);
       const z = Number(msg.z);
       const rotation = Number(msg.rotation);
 
-      if (![x, z, rotation].every(Number.isFinite)) return;
+      if (
+        ![x, z, rotation].every(Number.isFinite) ||
+        Math.abs(x) > 1000 ||
+        Math.abs(z) > 1000
+      ) return;
 
-      p.x = Math.max(-180, Math.min(180, x));
-      p.z = Math.max(-180, Math.min(180, z));
-      p.rotation = Math.max(-1000, Math.min(1000, rotation));
-      p.inCar = msg.inCar === true;
+      player.x = x;
+      player.z = z;
+      player.rotation = rotation;
+      player.inCar = msg.inCar === true;
+
+    } else if (msg.type === 'chat') {
+      const now = Date.now();
+
+      if (now - ws.lastChatAt < 500) return;
+
+      ws.lastChatAt = now;
+
+      const text = String(msg.text || '')
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+        .trim()
+        .slice(0, 240);
+
+      if (text) {
+        broadcast({
+          type: 'chat',
+          id: player.id,
+          name: player.name,
+          text,
+          messageId: String(msg.messageId || '').slice(0, 80)
+        });
+      }
     }
   });
 
-  ws.on("close", () => removePlayerIfOwned(ws));
-  ws.on("error", () => removePlayerIfOwned(ws));
+  ws.on('close', () => removePlayer(ws));
+  ws.on('error', () => removePlayer(ws));
 });
 
-function heartbeat() {
+const heartbeat = setInterval(() => {
   for (const ws of wss.clients) {
-    if (ws.isAlive === false) {
-      removePlayerIfOwned(ws);
+    if (!ws.isAlive) {
+      removePlayer(ws);
       ws.terminate();
       continue;
     }
 
     ws.isAlive = false;
-
-    try {
-      ws.ping();
-    } catch {
-      removePlayerIfOwned(ws);
-      ws.terminate();
-    }
+    ws.ping();
   }
+}, HEARTBEAT_MS);
+
+const updates = setInterval(() => {
+  broadcast({
+    type: 'state',
+    players: snapshot()
+  });
+}, SNAPSHOT_MS);
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Iran Shahr server listening on ${PORT}`);
+});
+
+function shutdown() {
+  clearInterval(heartbeat);
+  clearInterval(updates);
+  server.close(() => process.exit(0));
 }
 
-setInterval(heartbeat, HEARTBEAT_MS);
-setInterval(broadcast, SNAPSHOT_MS);
-
-const port = process.env.PORT || 3000;
-
-server.listen(port, "0.0.0.0", () => {
-  console.log(`Iran Shahr Online listening on ${port}`);
-});
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
