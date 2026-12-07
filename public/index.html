@@ -459,35 +459,7 @@ function connectMultiplayer(){
     onlineStatus.textContent='🌐 متصل به شهر آنلاین';
     applyNetworkSnapshot(msg.players||[]);
    }
-   // سرور ایران‌شهر وضعیت بازیکن‌ها را با نوع state می‌فرستد.
-   if(msg.type==='state'||msg.type==='snapshot'){
-    applyNetworkSnapshot(msg.players||[]);
-   }
-   if(msg.type==='join' && msg.player){
-    const p=msg.player;
-    if(p.id!==localPlayerId){
-     let g=remotePlayers.get(p.id);
-     if(!g){g=makeRemotePlayer(p.name);remotePlayers.set(p.id,g);}
-     g.userData.target={x:Number(p.x)||0,z:Number(p.z)||0,rotation:Number(p.rotation)||0,inCar:p.inCar===true};
-     if(!g.userData.remoteCar)g.userData.remoteCar=makeRemoteCar();
-    }
-   }
-   if(msg.type==='leave' && msg.id){
-    const g=remotePlayers.get(msg.id);
-    if(g){
-     scene.remove(g);
-     if(g.userData.remoteCar)scene.remove(g.userData.remoteCar);
-     remotePlayers.delete(msg.id);
-    }
-   }
-   if(msg.type==='replaced'){
-    manuallyStopped=true;
-    onlineStatus.textContent='⚠ این حساب از دستگاه دیگری متصل شده است.';
-    socket.close();
-   }
-   if(msg.type==='error'){
-    onlineStatus.textContent='⚠ '+(msg.message||'خطای سرور');
-   }
+   if(msg.type==='snapshot')applyNetworkSnapshot(msg.players||[]);
    if(msg.type==='chat')addChatMessage(msg.name,msg.text,false,msg.messageId);
   });
 
