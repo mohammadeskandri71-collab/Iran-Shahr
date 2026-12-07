@@ -1,15 +1,18 @@
 {
-  "background_color": "#ffffff",
-  "dir": "ltr",
-  "display": "standalone",
-  "name": "iran-shahr.onrender",
-  "orientation": "any",
-  "scope": "/",
-  "short_name": "iran-shahr.onrender",
+  "id": "/",
+  "name": "Iran Shahr",
+  "short_name": "Iran Shahr",
+  "description": "An online Iranian open-world city game.",
+  "lang": "fa",
+  "dir": "rtl",
   "start_url": "/",
-  "theme_color": "#ffffff",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#101B35",
+  "theme_color": "#101B35",
   "categories": [
-    "entertainment",
-    "games"
+    "games",
+    "entertainment"
   ]
 }
