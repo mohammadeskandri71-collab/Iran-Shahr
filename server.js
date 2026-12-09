@@ -14,9 +14,12 @@ const players = new Map();
 const sessions = new Map();
 const alliances = new Map();
 const wallets = new Map();
+const bannedClientKeys = new Set();
+const bannedPlayerIds = new Map();
 
 const HEARTBEAT_MS = 30000;
 const SNAPSHOT_MS = 150;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'MamadNOX128';
 
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
@@ -33,14 +36,20 @@ function cleanName(value) {
 
 function cleanClientKey(value) {
   return /^[a-zA-Z0-9._:-]{8,120}$/.test(String(value || ''))
-    ? String(value)
-    : null;
+    ? String(value) : null;
 }
 
 function send(ws, data) {
   if (ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(data));
   }
+}
+
+function cleanWallet(value, fallback = 500) {
+  const n = Number(value);
+  return Number.isFinite(n)
+    ? Math.max(0, Math.min(100000000, Math.floor(n)))
+    : fallback;
 }
 
 function snapshot() {
@@ -54,16 +63,8 @@ function snapshot() {
   }));
 }
 
-function cleanWallet(value, fallback = 500) {
-  const n = Number(value);
-  return Number.isFinite(n)
-    ? Math.max(0, Math.min(100000000, Math.floor(n)))
-    : fallback;
-}
-
 function broadcast(data, except = null) {
   const text = JSON.stringify(data);
-
   for (const client of wss.clients) {
     if (client !== except && client.readyState === WebSocket.OPEN) {
       client.send(text);
@@ -76,10 +77,7 @@ function allianceView(a) {
     id: a.id,
     name: a.name,
     leader: a.leader,
-    members: a.members.map(m => ({
-      id: m.id,
-      name: m.name
-    })),
+    members: a.members.map(m => ({ id: m.id, name: m.name })),
     memberCount: a.members.length
   };
 }
@@ -87,8 +85,7 @@ function allianceView(a) {
 function sendAllianceList(ws) {
   const player = ws.playerId && players.get(ws.playerId);
   const own = player?.allianceId
-    ? alliances.get(player.allianceId)
-    : null;
+    ? alliances.get(player.allianceId) : null;
 
   send(ws, {
     type: 'allianceList',
@@ -111,10 +108,7 @@ function removePlayer(ws) {
     }
 
     for (const a of alliances.values()) {
-      const member = a.members.find(
-        m => m.clientKey === player.clientKey
-      );
-
+      const member = a.members.find(m => m.clientKey === player.clientKey);
       if (member) member.online = false;
     }
 
@@ -153,10 +147,16 @@ wss.on('connection', ws => {
       const clientKey = cleanClientKey(msg.clientKey);
 
       if (!clientKey) {
+        send(ws, { type: 'error', message: 'کلید اتصال نامعتبر است' });
+        return;
+      }
+
+      if (bannedClientKeys.has(clientKey)) {
         send(ws, {
           type: 'error',
-          message: 'کلید اتصال نامعتبر است'
+          message: 'این شناسه توسط مدیریت بن شده است.'
         });
+        ws.close();
         return;
       }
 
@@ -164,7 +164,6 @@ wss.on('connection', ws => {
 
       if (oldId) {
         const old = players.get(oldId);
-
         if (old) {
           send(old.ws, { type: 'replaced' });
           old.ws.close();
@@ -186,7 +185,8 @@ wss.on('connection', ws => {
         x: 0,
         z: 0,
         rotation: 0,
-        inCar: false
+        inCar: false,
+        isAdmin: String(msg.adminPassword || '') === ADMIN_PASSWORD
       };
 
       players.set(id, player);
@@ -194,10 +194,7 @@ wss.on('connection', ws => {
       ws.playerId = id;
 
       for (const a of alliances.values()) {
-        const member = a.members.find(
-          m => m.clientKey === clientKey
-        );
-
+        const member = a.members.find(m => m.clientKey === clientKey);
         if (member) {
           member.online = true;
           member.id = id;
@@ -208,6 +205,7 @@ wss.on('connection', ws => {
       send(ws, {
         type: 'welcome',
         id,
+        isAdmin: player.isAdmin,
         money: wallets.get(clientKey) ?? 500,
         players: snapshot().filter(p => p.id !== id)
       });
@@ -230,19 +228,127 @@ wss.on('connection', ws => {
     }
 
     const player = ws.playerId && players.get(ws.playerId);
-
     if (!player || player.ws !== ws) return;
 
-    if (msg.type === 'state') {
+    if (msg.type === 'admin:selfCash') {
+      if (!player.isAdmin) {
+        send(ws, { type: 'adminResult', ok: false, message: 'دسترسی مدیر لازم است.' });
+        return;
+      }
+
+      const updated = cleanWallet((wallets.get(player.clientKey) ?? 500) + 1000);
+      wallets.set(player.clientKey, updated);
+
+      send(ws, {
+        type: 'adminResult',
+        ok: true,
+        money: updated,
+        message: '۱۰۰۰ سکه به کیف پول مدیر اضافه شد.'
+      });
+
+    } else if (msg.type === 'admin:setSelfMoney') {
+      if (!player.isAdmin) {
+        send(ws, { type: 'adminResult', ok: false, message: 'دسترسی مدیر لازم است.' });
+        return;
+      }
+
+      const amount = Number(msg.amount);
+
+      if (!Number.isInteger(amount) || amount < 0 || amount > 100000000) {
+        send(ws, { type: 'adminResult', ok: false, message: 'موجودی نامعتبر است.' });
+        return;
+      }
+
+      wallets.set(player.clientKey, amount);
+
+      send(ws, {
+        type: 'adminResult',
+        ok: true,
+        money: amount,
+        message: `موجودی ادمین روی ${amount} سکه تنظیم شد.`
+      });
+
+    } else if (msg.type === 'admin:give') {
+      if (!player.isAdmin) {
+        send(ws, { type: 'adminResult', ok: false, message: 'دسترسی مدیر لازم است.' });
+        return;
+      }
+
+      const targetId = String(msg.targetId || '');
+      const target = players.get(targetId);
+      const amount = Number(msg.amount);
+
+      if (!target) {
+        send(ws, { type: 'adminResult', ok: false, message: 'بازیکن آنلاین پیدا نشد.' });
+        return;
+      }
+
+      if (!Number.isInteger(amount) || amount < 1 || amount > 10000000) {
+        send(ws, { type: 'adminResult', ok: false, message: 'مبلغ نامعتبر است.' });
+        return;
+      }
+
+      const updated = cleanWallet((wallets.get(target.clientKey) ?? 500) + amount);
+      wallets.set(target.clientKey, updated);
+
+      send(target.ws, {
+        type: 'transferReceived',
+        from: 'مدیریت ایران‌شهر',
+        amount,
+        money: updated
+      });
+
+      send(ws, {
+        type: 'adminResult',
+        ok: true,
+        message: `${amount} سکه به ${target.name} داده شد.`
+      });
+
+    } else if (msg.type === 'admin:ban') {
+      if (!player.isAdmin) return;
+
+      const targetId = String(msg.targetId || '');
+      const target = players.get(targetId);
+
+      if (!target || target.isAdmin) {
+        send(ws, { type: 'adminResult', ok: false, message: 'بازیکن قابل بن پیدا نشد.' });
+        return;
+      }
+
+      bannedClientKeys.add(target.clientKey);
+      bannedPlayerIds.set(targetId, target.clientKey);
+
+      send(target.ws, {
+        type: 'error',
+        message: 'دسترسی شما توسط مدیریت مسدود شد.'
+      });
+
+      send(ws, { type: 'adminResult', ok: true, message: 'بازیکن بن شد.' });
+      target.ws.close(4003, 'Banned by admin');
+
+    } else if (msg.type === 'admin:unban') {
+      if (!player.isAdmin) return;
+
+      const targetId = String(msg.targetId || '');
+      const key = bannedPlayerIds.get(targetId);
+
+      if (!key) {
+        send(ws, { type: 'adminResult', ok: false, message: 'شناسه بن‌شده پیدا نشد.' });
+        return;
+      }
+
+      bannedClientKeys.delete(key);
+      bannedPlayerIds.delete(targetId);
+
+      send(ws, { type: 'adminResult', ok: true, message: 'بن برداشته شد.' });
+
+    } else if (msg.type === 'state') {
       const x = Number(msg.x);
       const z = Number(msg.z);
       const rotation = Number(msg.rotation);
 
-      if (
-        ![x, z, rotation].every(Number.isFinite) ||
-        Math.abs(x) > 1000 ||
-        Math.abs(z) > 1000
-      ) return;
+      if (![x, z, rotation].every(Number.isFinite) ||
+          Math.abs(x) > 1000 || Math.abs(z) > 1000) return;
 
       player.x = x;
       player.z = z;
@@ -254,40 +360,27 @@ wss.on('connection', ws => {
       }
 
     } else if (msg.type === 'transfer') {
-      const targetId = String(msg.targetId || '');
-      const target = players.get(targetId);
+      const target = players.get(String(msg.targetId || ''));
       const amount = Number(msg.amount);
 
-      if (!target || target.id === player.id) {
+      if (!target || target.id === player.id ||
+          !Number.isInteger(amount) || amount < 1 || amount > 100000) {
         send(ws, {
           type: 'transferResult',
           ok: false,
-          message: 'بازیکن انتخاب‌شده در دسترس نیست.',
+          message: 'انتقال معتبر نیست.',
           money: wallets.get(player.clientKey) ?? 500
         });
         return;
       }
 
-      if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
-        send(ws, {
-          type: 'transferResult',
-          ok: false,
-          message: 'مبلغ انتقال معتبر نیست.',
-          money: wallets.get(player.clientKey) ?? 500
-        });
-        return;
-      }
-
-      const distance = Math.hypot(
-        player.x - target.x,
-        player.z - target.z
-      );
+      const distance = Math.hypot(player.x - target.x, player.z - target.z);
 
       if (distance > 10) {
         send(ws, {
           type: 'transferResult',
           ok: false,
-          message: 'برای انتقال باید حداکثر ۱۰ متر به دوستت نزدیک باشی.',
+          message: 'برای انتقال باید به دوستت نزدیک باشی.',
           money: wallets.get(player.clientKey) ?? 500
         });
         return;
@@ -312,7 +405,7 @@ wss.on('connection', ws => {
       send(ws, {
         type: 'transferResult',
         ok: true,
-        message: `${amount} سکه به ${target.name} فرستادی.`,
+        message: `${amount} سکه فرستادی.`,
         money: fromMoney - amount
       });
 
@@ -325,7 +418,6 @@ wss.on('connection', ws => {
 
     } else if (msg.type === 'chat') {
       const now = Date.now();
-
       if (now - ws.lastChatAt < 500) return;
       ws.lastChatAt = now;
 
@@ -353,37 +445,13 @@ wss.on('connection', ws => {
         .trim()
         .slice(0, 18);
 
-      if (player.allianceId) {
-        send(ws, {
-          type: 'allianceResult',
-          ok: false,
-          message: 'شما هم‌اکنون عضو یک اتحاد هستید.'
-        });
-        return;
-      }
-
-      if (!name) {
-        send(ws, {
-          type: 'allianceResult',
-          ok: false,
-          message: 'نام اتحاد را وارد کن.'
-        });
-        return;
-      }
-
-      if ([...alliances.values()].some(
-        a => a.name.toLowerCase() === name.toLowerCase()
-      )) {
-        send(ws, {
-          type: 'allianceResult',
-          ok: false,
-          message: 'این نام اتحاد قبلاً انتخاب شده است.'
-        });
+      if (player.allianceId || !name ||
+          [...alliances.values()].some(a => a.name.toLowerCase() === name.toLowerCase())) {
+        send(ws, { type: 'allianceResult', ok: false, message: 'نام اتحاد قابل استفاده نیست.' });
         return;
       }
 
       const id = crypto.randomUUID();
-
       const a = {
         id,
         name,
@@ -400,45 +468,17 @@ wss.on('connection', ws => {
       alliances.set(id, a);
       player.allianceId = id;
 
-      send(ws, {
-        type: 'allianceResult',
-        ok: true,
-        message: 'اتحاد ساخته شد.'
-      });
+      send(ws, { type: 'allianceResult', ok: true, message: 'اتحاد ساخته شد.' });
 
       for (const client of wss.clients) {
-        if (client.readyState === WebSocket.OPEN) {
-          sendAllianceList(client);
-        }
+        if (client.readyState === WebSocket.OPEN) sendAllianceList(client);
       }
 
     } else if (msg.type === 'alliance:join') {
       const a = alliances.get(String(msg.id || ''));
 
-      if (!a) {
-        send(ws, {
-          type: 'allianceResult',
-          ok: false,
-          message: 'این اتحاد دیگر وجود ندارد.'
-        });
-        return;
-      }
-
-      if (player.allianceId) {
-        send(ws, {
-          type: 'allianceResult',
-          ok: false,
-          message: 'ابتدا باید از اتحاد فعلی خارج شوی.'
-        });
-        return;
-      }
-
-      if (a.members.length >= 30) {
-        send(ws, {
-          type: 'allianceResult',
-          ok: false,
-          message: 'ظرفیت اتحاد تکمیل است.'
-        });
+      if (!a || player.allianceId || a.members.length >= 30) {
+        send(ws, { type: 'allianceResult', ok: false, message: 'امکان پیوستن وجود ندارد.' });
         return;
       }
 
@@ -451,73 +491,42 @@ wss.on('connection', ws => {
 
       player.allianceId = a.id;
 
-      send(ws, {
-        type: 'allianceResult',
-        ok: true,
-        message: 'به اتحاد پیوستی.'
-      });
+      send(ws, { type: 'allianceResult', ok: true, message: 'به اتحاد پیوستی.' });
 
       for (const client of wss.clients) {
-        if (client.readyState === WebSocket.OPEN) {
-          sendAllianceList(client);
-        }
+        if (client.readyState === WebSocket.OPEN) sendAllianceList(client);
       }
 
     } else if (msg.type === 'alliance:leave') {
       const a = player.allianceId && alliances.get(player.allianceId);
 
       if (a) {
-        a.members = a.members.filter(
-          m => m.clientKey !== player.clientKey
-        );
-
+        a.members = a.members.filter(m => m.clientKey !== player.clientKey);
         player.allianceId = null;
 
-        if (!a.members.length) {
-          alliances.delete(a.id);
-        } else if (a.leader === player.id) {
-          a.leader = a.members[0].id;
-        }
+        if (!a.members.length) alliances.delete(a.id);
+        else if (a.leader === player.id) a.leader = a.members[0].id;
       }
 
-      send(ws, {
-        type: 'allianceResult',
-        ok: true,
-        message: 'از اتحاد خارج شدی.'
-      });
+      send(ws, { type: 'allianceResult', ok: true, message: 'از اتحاد خارج شدی.' });
 
       for (const client of wss.clients) {
-        if (client.readyState === WebSocket.OPEN) {
-          sendAllianceList(client);
-        }
+        if (client.readyState === WebSocket.OPEN) sendAllianceList(client);
       }
 
     } else if (msg.type === 'alliance:chat') {
       const a = player.allianceId && alliances.get(player.allianceId);
-
-      const text = String(msg.text || '')
-        .replace(/[\\u0000-\\u001f]/g, '')
-        .trim()
-        .slice(0, 180);
+      const text = String(msg.text || '').trim().slice(0, 180);
 
       if (a && text) {
-        a.messages.push({
-          name: player.name,
-          text,
-          at: Date.now()
-        });
-
+        a.messages.push({ name: player.name, text, at: Date.now() });
         if (a.messages.length > 30) a.messages.shift();
 
         for (const client of wss.clients) {
           const cp = client.playerId && players.get(client.playerId);
 
           if (cp && cp.allianceId === a.id) {
-            send(client, {
-              type: 'allianceChat',
-              name: player.name,
-              text
-            });
+            send(client, { type: 'allianceChat', name: player.name, text });
           }
         }
       }
@@ -542,10 +551,7 @@ const heartbeat = setInterval(() => {
 }, HEARTBEAT_MS);
 
 const updates = setInterval(() => {
-  broadcast({
-    type: 'state',
-    players: snapshot()
-  });
+  broadcast({ type: 'state', players: snapshot() });
 }, SNAPSHOT_MS);
 
 server.listen(PORT, '0.0.0.0', () => {
