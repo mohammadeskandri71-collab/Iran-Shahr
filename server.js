@@ -3,15 +3,55 @@ const http = require('http');
 const WebSocket = require('ws');
 const crypto = require('crypto');
 const path = require('path');
+const fs = require('fs');
 
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server, maxPayload: 16 * 1024, perMessageDeflate: false });
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3013;
 const players = new Map();
 const sessions = new Map();
 const alliances = new Map();
 const wallets = new Map();
+// Wallets are persisted to a JSON file. On Render, set DATA_DIR to the mounted disk path (for example /var/data).
+const walletDataDir = process.env.DATA_DIR || path.join(__dirname, 'data');
+const walletFile = path.join(walletDataDir, 'wallets.json');
+function loadWallets() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(walletFile, 'utf8'));
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      for (const [key, value] of Object.entries(raw)) {
+        if (typeof key === 'string' && key.length <= 160) wallets.set(key, cleanWallet(value, 500));
+      }
+    }
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error('Wallet load failed:', err.message);
+  }
+}
+function saveWallets() {
+  try {
+    fs.mkdirSync(walletDataDir, { recursive: true });
+    const tempFile = walletFile + '.tmp';
+    fs.writeFileSync(tempFile, JSON.stringify(Object.fromEntries(wallets)), 'utf8');
+    fs.renameSync(tempFile, walletFile);
+    return true;
+  } catch (err) {
+    console.error('Wallet save failed:', err.message);
+    return false;
+  }
+}
+function setWallet(clientKey, value) {
+  const amount = cleanWallet(value, 500);
+  const hadPrevious = wallets.has(clientKey);
+  const previous = wallets.get(clientKey);
+  wallets.set(clientKey, amount);
+  if (!saveWallets()) {
+    if (hadPrevious) wallets.set(clientKey, previous); else wallets.delete(clientKey);
+    return false;
+  }
+  return true;
+}
+
 const prisons = new Map();
 const bannedKeys = new Set();
 const pvpDuels = new Map();
@@ -20,6 +60,7 @@ const adminAudit = [];
 const PVP_ZONE = { x: 120, z: 120, radius: 32 };
 const policeKeys = new Set((process.env.POLICE_CLIENT_KEYS || '').split(',').map(v=>v.trim()).filter(Boolean));
 const adminKeys = new Set((process.env.ADMIN_CLIENT_KEYS || '').split(',').map(v=>v.trim()).filter(Boolean));
+const adminPassword = 'MamadNox_01'; // Fixed admin password requested by the project owner.
 const PRISON = { x: 145, z: -145, half: 6, duration: 300000 };
 function prisonRecord(clientKey) { const p=prisons.get(clientKey); return p && Date.now()<p.until ? p : null; }
 function jailPosition(player) { player.x=PRISON.x; player.z=PRISON.z; player.inCar=false; }
@@ -27,14 +68,16 @@ function jailPosition(player) { player.x=PRISON.x; player.z=PRISON.z; player.inC
 const HEARTBEAT_MS = 30000;
 const SNAPSHOT_MS = 250;
 
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
-app.get('/health', (_req, res) => res.json({ ok: true, players: players.size }));
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], setHeaders: (res, filePath) => { if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate'); } }));
+app.get('/health', (_req, res) => res.json({ ok: true, players: players.size, version: '1.4.9' }));
+app.get('/version', (_req, res) => res.json({ version: '1.4.9', adminMoneyFix: true, walletPersistence: true }));
 function cleanName(value) { return String(value || 'بازیکن').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 18) || 'بازیکن'; }
 function cleanClientKey(value) { return /^[a-zA-Z0-9._:-]{8,120}$/.test(String(value || '')) ? String(value) : null; }
 function send(ws, data) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); }
 function snapshot() { return [...players.values()].map(p => { const jail=prisonRecord(p.clientKey); return ({ id:p.id,name:p.name,x:p.x,z:p.z,rotation:p.rotation,inCar:p.inCar,isPrisoner:!!jail,prisonUntil:jail?.until||0 }); }); }
 function aName(id) { return players.get(id)?.name || 'بازیکن'; }
 function cleanWallet(value, fallback=500) { const n=Number(value); return Number.isFinite(n) ? Math.max(0,Math.min(100000000,Math.floor(n))) : fallback; }
+loadWallets();
 function broadcast(data, except = null) { const text = JSON.stringify(data); for (const client of wss.clients) if (client !== except && client.readyState === WebSocket.OPEN) client.send(text); }
 function allianceView(a) {
   return { id:a.id, name:a.name, leader:a.leader, members:a.members.map(m=>({id:m.id,name:m.name})), memberCount:a.members.length };
@@ -70,15 +113,61 @@ wss.on('connection', ws => {
       const clientKey = cleanClientKey(msg.clientKey);
       if (!clientKey) { send(ws, { type: 'error', message: 'کلید اتصال نامعتبر است' }); return; }
       if (bannedKeys.has(clientKey)) { send(ws,{type:'error',message:'دسترسی این حساب به شهر مسدود شده است.'}); ws.close(); return; }
+      const hasAdminLogin = !!(msg.adminAuth && typeof msg.adminAuth.username==='string' && typeof msg.adminAuth.password==='string');
+      if (msg.adminMoney !== undefined && !hasAdminLogin) { send(ws,{type:'error',message:'برای تعیین پول ادمین باید ابتدا ورود مدیر تأیید شود.'}); return; }
+      let authenticatedAdmin = false;
+      if (hasAdminLogin) {
+        if (!adminPassword || !msg.adminAuth.username.trim() || msg.adminAuth.password !== adminPassword) {
+          send(ws,{type:'adminLoginFailed',message:'نام کاربری یا رمز عبور اشتباه است!'});
+          setTimeout(() => { try { ws.close(1008, 'Invalid admin credentials'); } catch {} }, 150);
+          return;
+        }
+        authenticatedAdmin = true;
+        console.log('[ADMIN AUTH] accepted username:', msg.adminAuth.username.trim());
+      }
+
+      // Apply the requested starting balance atomically during join, before welcome.
+      let adminMoneyApplied = false;
+      if (msg.adminMoney !== undefined) {
+        const requestedAmount = Number(msg.adminMoney);
+        if (!authenticatedAdmin) {
+          send(ws, { type: 'adminMoneySaveFailed', message: 'ورود مدیر تأیید نشده است؛ پول اعمال نشد.' });
+          return;
+        }
+        if (!Number.isSafeInteger(requestedAmount) || requestedAmount < 0 || requestedAmount > 100000000) {
+          send(ws, { type: 'adminMoneySaveFailed', message: 'مبلغ پول نامعتبر است.' });
+          return;
+        }
+        // The admin field means ADD this amount to the existing wallet, not replace it.
+        const currentBalance = wallets.has(clientKey) ? wallets.get(clientKey) : cleanWallet(msg.wallet, 500);
+        const newBalance = currentBalance + requestedAmount;
+        if (!Number.isSafeInteger(newBalance) || newBalance > 100000000) {
+          send(ws, { type: 'adminMoneySaveFailed', message: 'موجودی با این مبلغ از سقف ۱۰۰٬۰۰۰٬۰۰۰ سکه بیشتر می‌شود.' });
+          return;
+        }
+        if (!setWallet(clientKey, newBalance)) {
+          send(ws, { type: 'adminMoneySaveFailed', message: 'ذخیره پول ناموفق بود؛ پوشه data اجازه نوشتن ندارد.' });
+          return;
+        }
+        adminMoneyApplied = true;
+        console.log('[ADMIN STARTING MONEY] added to wallet', { clientKey, added: requestedAmount, balance: newBalance });
+      }
+
       const oldId = sessions.get(clientKey);
       if (oldId) { const old = players.get(oldId); if (old) { send(old.ws, { type: 'replaced' }); old.ws.close(); players.delete(oldId); } }
       const id = crypto.randomUUID();
-      if(!wallets.has(clientKey))wallets.set(clientKey,cleanWallet(msg.wallet,500));
-      const player = { id, ws, clientKey, name: cleanName(msg.name), x: 0, z: 0, rotation: 0, inCar: false, isPolice: policeKeys.has(clientKey), isAdmin: adminKeys.has(clientKey) };
+      if (!wallets.has(clientKey)) {
+        if (!setWallet(clientKey, msg.wallet)) {
+          send(ws, { type: 'walletSaveFailed', message: 'ذخیره کیف پول ناموفق بود؛ پوشه data اجازه نوشتن ندارد.' });
+          return;
+        }
+      }
+      const player = { id, ws, clientKey, name: cleanName(msg.name), x: 0, z: 0, rotation: 0, inCar: false, isPolice: policeKeys.has(clientKey), isAdmin: authenticatedAdmin };
       const priorJail=prisons.get(clientKey); const jail=prisonRecord(clientKey); if(jail)jailPosition(player); else if(priorJail){prisons.delete(clientKey);player.x=PRISON.x+10;player.z=PRISON.z+2;}
       players.set(id, player); sessions.set(clientKey, id); ws.playerId = id;
       for (const a of alliances.values()) { const member=a.members.find(m=>m.clientKey===clientKey); if(member){member.online=true;member.id=id;player.allianceId=a.id;} }
-      send(ws, { type: 'welcome', id, money: wallets.get(clientKey) ?? 500, isPolice:player.isPolice, isAdmin:player.isAdmin, pvpZone:PVP_ZONE, prison: jail ? {until:jail.until,x:PRISON.x,z:PRISON.z}:null, players: snapshot().filter(p => p.id !== id) });
+      const currentWallet = wallets.get(clientKey) ?? 500;
+      send(ws, { type: 'welcome', id, money: currentWallet, adminMoneyApplied, adminMoney: adminMoneyApplied ? currentWallet : null, adminMoneyAdded: adminMoneyApplied ? Number(msg.adminMoney) : null, isPolice:player.isPolice, isAdmin:player.isAdmin, pvpZone:PVP_ZONE, prison: jail ? {until:jail.until,x:PRISON.x,z:PRISON.z}:null, players: snapshot().filter(p => p.id !== id) });
       sendAllianceList(ws);
       broadcast({ type: 'join', player: { id, name: player.name, x: 0, z: 0, rotation: 0, inCar: false } }, ws);
       return;
@@ -124,6 +213,18 @@ wss.on('connection', ws => {
         send(target.ws,{type:'pvpEnded',message:'مبارزه تمام شد؛ برنده: '+winner});
         pvpDuels.delete(duel.id);
       }
+    } else if (msg.type === 'admin:setStartingMoney') {
+      if (!player.isAdmin) { send(ws, { type: 'adminStartingMoneyResult', ok: false, message: 'ورود مدیر تأیید نشده است؛ پول اعمال نشد.' }); return; }
+      const amount = Number(msg.amount);
+      if (!Number.isSafeInteger(amount) || amount < 0 || amount > 100000000) {
+        send(ws, { type: 'adminStartingMoneyResult', ok: false, message: 'مبلغ پول نامعتبر است.' }); return;
+      }
+      if (!setWallet(player.clientKey, amount)) {
+        send(ws, { type: 'adminStartingMoneyResult', ok: false, message: 'ذخیره پول ناموفق بود؛ پوشه data اجازه نوشتن ندارد.' }); return;
+      }
+      console.log('[ADMIN STARTING MONEY] saved', { clientKey: player.clientKey, amount });
+      send(ws, { type: 'walletUpdate', money: amount, source: 'admin-starting-money' });
+      send(ws, { type: 'adminStartingMoneyResult', ok: true, amount });
     } else if (msg.type === 'admin:broadcast') {
       if(!player.isAdmin){send(ws,{type:'adminResult',ok:false,message:'دسترسی مدیر ندارید.'});return;}
       const text=String(msg.text||'').replace(/[<>\\u0000-\\u001f]/g,'').trim().slice(0,220);
@@ -141,9 +242,16 @@ wss.on('connection', ws => {
     } else if (msg.type === 'admin:wallet') {
       if(!player.isAdmin){send(ws,{type:'adminResult',ok:false,message:'دسترسی مدیر ندارید.'});return;}
       const target=players.get(String(msg.targetId||'')), amount=Number(msg.amount);
-      if(!target||!Number.isInteger(amount)||amount<0||amount>100000000){send(ws,{type:'adminResult',ok:false,message:'بازیکن یا مبلغ نامعتبر است.'});return;}
-      wallets.set(target.clientKey,amount);adminAudit.push({at:Date.now(),admin:player.name,action:'wallet',detail:target.name+' = '+amount});send(target.ws,{type:'walletUpdate',money:amount});
-      send(ws,{type:'adminResult',ok:true,message:'موجودی بازیکن به‌روزرسانی شد.'});
+      if(!target||!Number.isSafeInteger(amount)||amount<0||amount>100000000){send(ws,{type:'adminResult',ok:false,message:'بازیکن یا مبلغ نامعتبر است.'});return;}
+      // Do not report success or update the player's HUD unless the wallet was actually written to disk.
+      if(!setWallet(target.clientKey,amount)){
+        send(ws,{type:'adminResult',ok:false,message:'❌ ذخیره پول انجام نشد؛ اجازه نوشتن در پوشه data را بررسی کن.'});
+        return;
+      }
+      adminAudit.push({at:Date.now(),admin:player.name,action:'wallet',detail:target.name+' = '+amount});
+      if(adminAudit.length>100)adminAudit.shift();
+      send(target.ws,{type:'walletUpdate',money:amount,source:'admin-panel'});
+      send(ws,{type:'adminResult',ok:true,message:'✅ موجودی '+target.name+' روی سرور ذخیره و به‌روزرسانی شد: '+amount+' سکه.'});
     } else if (msg.type === 'admin:ban') {
       if(!player.isAdmin){send(ws,{type:'adminResult',ok:false,message:'دسترسی مدیر ندارید.'});return;}
       const target=players.get(String(msg.targetId||''));if(!target){send(ws,{type:'adminResult',ok:false,message:'بازیکن پیدا نشد.'});return;}
@@ -174,8 +282,8 @@ wss.on('connection', ws => {
       const fromMoney=wallets.get(player.clientKey)??500;
       const toMoney=wallets.get(target.clientKey)??500;
       if(fromMoney<amount){send(ws,{type:'transferResult',ok:false,message:'موجودی کافی نداری.',money:fromMoney});return;}
-      wallets.set(player.clientKey,fromMoney-amount);
-      wallets.set(target.clientKey,toMoney+amount);
+      setWallet(player.clientKey,fromMoney-amount);
+      setWallet(target.clientKey,toMoney+amount);
       send(ws,{type:'transferResult',ok:true,message:`${amount} سکه به ${target.name} فرستادی.`,money:fromMoney-amount});
       send(target.ws,{type:'transferReceived',from:player.name,amount,money:toMoney+amount});
     } else if (msg.type === 'chat') {
