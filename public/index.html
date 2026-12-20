@@ -68,7 +68,7 @@ button.secondary{background:#263e53}
 canvas{touch-action:none;overscroll-behavior:none}html,body{overscroll-behavior:none;touch-action:pan-x pan-y}
 #mapPanel{display:none;position:fixed;inset:0;z-index:30;background:#06111ded;align-items:center;justify-content:center;padding:16px;pointer-events:auto}
 #mapPanel .mapCard{width:min(440px,96vw);max-height:82vh;overflow:auto;background:#102638;border:1px solid #4d7894;border-radius:18px;padding:18px;box-shadow:0 20px 60px #000b}
-.mapDest{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:7px 0;text-align:right;background:#1a3b52}
+.mapDest{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:7px 0;text-align:right;background:#1a3b52}\n.mapDestInfo{flex:1;min-width:0;text-align:right}\n.mapDestActions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}\n.mapDestActions button{padding:8px 10px;font-size:12px;white-space:nowrap}\n.mapFastTravel{background:linear-gradient(135deg,#087f66,#13a982);border:1px solid #45e0b2}
 #allianceStatus{color:#9fe9ff;font-size:12px;line-height:1.8}
 
 /* Iran Shahr: upgraded character, alliance and city map panels */
@@ -115,7 +115,24 @@ canvas{touch-action:none;overscroll-behavior:none}html,body{overscroll-behavior:
   <div class="logo">ایران‌شهر</div>
   <div style="color:#65ddff;margin-top:5px">IRAN SHAHR · OPEN WORLD</div>
   <p class="muted">به شهر آزاد خوش آمدی! در شهر بگرد، وارد فروشگاه و کافه شو، رانندگی کن و مأموریت‌ها را انجام بده.</p>
-  <input id="playerName" maxlength="18" placeholder="نام بازیکن" value="بازیکن" style="width:100%;margin:12px 0;padding:12px;border-radius:10px;border:1px solid #547085;background:#071521;color:white;text-align:center;font:inherit"><button id="startBtn" style="width:100%;font-size:17px">▶ ورود به شهر آنلاین</button>
+  <input id="playerName" maxlength="18" placeholder="نام بازیکن" value="بازیکن" style="width:100%;margin:12px 0;padding:12px;border-radius:10px;border:1px solid #547085;background:#071521;color:white;text-align:center;font:inherit">
+  <button id="openAdminLogin" class="secondary" style="width:100%;margin:0 0 10px">🛡️ پنل ادمین</button>
+  <div id="adminLoginBox" style="display:none;margin:10px 0;padding:14px;border:1px solid #32b9d4;border-radius:12px;background:#0b2232;text-align:right">
+   <div id="adminCredentialsStep">
+    <b>🔐 ورود مدیر</b>
+    <input id="adminUsernameInput" maxlength="40" autocomplete="username" placeholder="اسم ادمین" style="width:100%;margin:10px 0;padding:11px;border-radius:9px;border:1px solid #547085;background:#071521;color:white;font:inherit">
+    <input id="adminPasswordInput" type="password" maxlength="100" autocomplete="current-password" placeholder="رمز ادمین" style="width:100%;margin:0 0 10px;padding:11px;border-radius:9px;border:1px solid #547085;background:#071521;color:white;font:inherit">
+    <button id="adminCredentialsNext" style="width:100%">ادامه</button>
+   </div>
+   <div id="adminMoneyStep" style="display:none">
+    <b>💰 چقدر پول می‌خواهی؟</b>
+    <input id="adminStartingMoney" type="number" min="0" max="100000000" step="1" value="100000" style="width:100%;margin:10px 0;padding:11px;border-radius:9px;border:1px solid #547085;background:#071521;color:white;font:inherit">
+    <button id="adminEnterCity" style="width:100%">🚀 ورود به شهر</button>
+    <button id="adminBackLogin" class="secondary" style="width:100%;margin-top:8px">بازگشت</button>
+   </div>
+   <p id="adminLoginMessage" class="muted" style="margin:9px 0 0"></p>
+  </div>
+  <button id="startBtn" style="width:100%;font-size:17px">▶ ورود به شهر آنلاین</button>
   <p class="muted">کنترل‌ها: WASD حرکت · موس راست چرخش دوربین · Shift دویدن · Space پرش · E تعامل</p>
  </div>
 </div>
@@ -180,10 +197,11 @@ canvas{touch-action:none;overscroll-behavior:none}html,body{overscroll-behavior:
 </div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x83b9d5);
@@ -287,11 +305,7 @@ function addBuilding(x,z,w,d,h,index=0,kind='normal',label='ساختمان'){
  }
  g.position.set(x,0,z);scene.add(g);
  const record={x,z,w,d,h,kind,label,group:g};
- if(kind!=='normal'){
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.15,.16,12,32),new THREE.MeshStandardMaterial({color:0x28e6ff,emissive:0x087d99,emissiveIntensity:1.8}));
-  ring.position.set(x,1.15,z+d/2+1.35);ring.rotation.x=Math.PI/2;scene.add(ring);record.entryRing=ring;
-  const glow=new THREE.PointLight(0x24dfff,2.5,7);glow.position.set(x,1.5,z+d/2+1.35);scene.add(glow);
- }
+ // نشانگرهای دایره‌ای ورودی حذف شده‌اند؛ ورود از طریق نزدیک شدن به در و کلید E انجام می‌شود.
  buildings.push(record);
  if(kind!=='normal')specialBuildings.push(record);
  return record;
@@ -299,8 +313,8 @@ function addBuilding(x,z,w,d,h,index=0,kind='normal',label='ساختمان'){
 
 // چراغ‌های خیابانی؛ در روز خاموش و در شب روشن می‌شوند
 const streetLights=[];
-for(let road=-3;road<=3;road++){
- for(let n=-140;n<=140;n+=40){
+for(let road=-3;road<=3;road+=2){
+ for(let n=-140;n<=140;n+=80){
   for(const side of [-1,1]){
    const pole=new THREE.Group();
    const x=road*40+side*10,z=n;
@@ -594,6 +608,21 @@ function scheduleReconnect(){
  reconnectDelay=Math.min(reconnectDelay*1.7,15000);
 }
 
+function failPendingAdminConnection(message){
+ if(!pendingAdminAuth)return;
+ running=false;
+ try{clock.stop();}catch(e){}
+ document.getElementById('hud').style.display='none';
+ document.getElementById('start').style.display='flex';
+ document.getElementById('adminLoginBox').style.display='block';
+ document.getElementById('adminCredentialsStep').style.display='block';
+ document.getElementById('adminMoneyStep').style.display='none';
+ document.getElementById('adminLoginMessage').textContent=message||'اتصال به سرور برقرار نشد؛ برای بررسی رمز و ثبت پول، بازی را با فایل START_LOCAL.bat اجرا کن.';
+ pendingAdminAuth=null;pendingAdminMoney=null;
+ const enter=document.getElementById('adminEnterCity');
+ if(enter){enter.disabled=false;enter.textContent='ورود به شهر';}
+}
+
 function connectMultiplayer(){
  if(!running||manuallyStopped)return;
  if(multiplayerSocket && (multiplayerSocket.readyState===WebSocket.OPEN || multiplayerSocket.readyState===WebSocket.CONNECTING))return;
@@ -609,20 +638,64 @@ function connectMultiplayer(){
   socket.addEventListener('open',()=>{
    if(multiplayerSocket!==socket)return;
    const name=(document.getElementById('playerName').value||'بازیکن').trim().slice(0,18);
-   socket.send(JSON.stringify({type:'join',name:name||'بازیکن',clientKey,wallet:money}));
+   const joinMessage={type:'join',name:name||'بازیکن',clientKey,wallet:money};
+    if(pendingAdminAuth)joinMessage.adminAuth=pendingAdminAuth;
+    if(pendingAdminAuth && pendingAdminMoney!==null)joinMessage.adminMoney=pendingAdminMoney;
+    socket.send(JSON.stringify(joinMessage));
    onlineStatus.textContent='🌐 در حال ورود به شهر آنلاین...';
   });
 
   socket.addEventListener('message',ev=>{
    if(multiplayerSocket!==socket)return;
    let msg;try{msg=JSON.parse(ev.data)}catch{return}
+   if(msg.type==='walletSaveFailed'){
+    hint('❌ '+(msg.message||'ذخیره کیف پول ناموفق بود.'));
+    running=false;try{clock.stop();}catch(e){}
+    document.getElementById('hud').style.display='none';document.getElementById('start').style.display='flex';
+    socket.close();return;
+   }
+   if(msg.type==='adminMoneySaveFailed'){
+    running=false;try{clock.stop();}catch(e){}
+    document.getElementById('hud').style.display='none';document.getElementById('start').style.display='flex';
+    document.getElementById('adminLoginBox').style.display='block';document.getElementById('adminCredentialsStep').style.display='none';document.getElementById('adminMoneyStep').style.display='block';
+    document.getElementById('adminLoginMessage').textContent=msg.message||'ذخیره پول ناموفق بود.';
+    pendingAdminAuth=null;pendingAdminMoney=null;document.getElementById('adminEnterCity').disabled=false;document.getElementById('adminEnterCity').textContent='ورود به شهر';socket.close();return;
+   }
+   if(msg.type==='adminLoginFailed'){ 
+    running=false;clock.stop();document.getElementById('hud').style.display='none';document.getElementById('start').style.display='flex';
+    document.getElementById('adminLoginBox').style.display='block';document.getElementById('adminCredentialsStep').style.display='block';document.getElementById('adminMoneyStep').style.display='none';
+    document.getElementById('adminLoginMessage').textContent=msg.message||'اسم یا رمز ادمین اشتباه است.';
+    pendingAdminAuth=null;pendingAdminMoney=null;document.getElementById('adminEnterCity').disabled=false;document.getElementById('adminEnterCity').textContent='ورود به شهر';socket.close();return;
+   }
    if(msg.type==='welcome'){
     localPlayerId=msg.id;
     isPolice=msg.isPolice===true;
     isAdmin=msg.isAdmin===true;
+    if(isAdmin){document.getElementById('adminPasswordInput').value='';}
     const adminApp=document.getElementById('adminPhoneApp');if(adminApp)adminApp.style.display=isAdmin?'block':'none';
     if(msg.prison){isPrisoner=true;prisonUntil=msg.prison.until;player.position.set(msg.prison.x,0,msg.prison.z);}else{isPrisoner=false;prisonUntil=0;}
-    if(Number.isFinite(msg.money)){money=Math.max(0,Math.floor(msg.money));document.getElementById('money').textContent=money;saveGame();}
+    if(pendingAdminMoney!==null && !isAdmin){
+      hint('❌ سرور ورود ادمین را تأیید نکرد؛ پول اعمال نشد.');
+      pendingAdminAuth=null;pendingAdminMoney=null;
+      document.getElementById('adminEnterCity').disabled=false;
+      document.getElementById('adminEnterCity').textContent='ورود به شهر';
+    }
+    if(Number.isFinite(msg.money)){
+      money=Math.max(0,Math.floor(msg.money));
+      document.getElementById('money').textContent=money.toLocaleString('en-US');
+      saveGame();
+    }
+    if(pendingAdminMoney!==null && pendingAdminAuth){
+      if(isAdmin && msg.adminMoneyApplied===true && Number(msg.adminMoneyAdded)===pendingAdminMoney && Number.isFinite(msg.money)){
+        hint('✅ '+pendingAdminMoney.toLocaleString('en-US')+' سکه به حسابت اضافه شد. موجودی کل: '+Number(msg.money).toLocaleString('en-US'));
+      } else {
+        hint('❌ سرور مبلغ ادمین را تأیید نکرد؛ پول اعمال نشد.');
+      }
+      pendingAdminMoney=null;
+      pendingAdminAuth=null;
+      const enter=document.getElementById('adminEnterCity');
+      if(enter){enter.disabled=false;enter.textContent='ورود به شهر';}
+    }
     reconnectDelay=1500;
     onlineStatus.textContent='🌐 متصل به شهر آنلاین';
     applyNetworkSnapshot(msg.players||[]);
@@ -632,7 +705,8 @@ function connectMultiplayer(){
    if(msg.type==='prisonState'){isPrisoner=true;prisonUntil=msg.until||0;inCar=false;player.visible=true;player.position.set(msg.x||145,0,msg.z||-145);hint('🚔 بازداشت شدی؛ تا پایان ۵ دقیقه در زندان می‌مانی.');}
    if(msg.type==='prisonReleased'){isPrisoner=false;prisonUntil=0;inCar=false;player.visible=true;player.position.set(155,0,-143);hint(msg.message||'آزاد شدی!');}
    if(msg.type==='policeResult')hint(msg.message||'');
-   if(msg.type==='walletUpdate'){money=Math.max(0,Math.floor(msg.money||0));document.getElementById('money').textContent=money;saveGame();hint('موجودی کیف پول به‌روزرسانی شد.');}
+   if(msg.type==='walletUpdate'){money=Math.max(0,Math.floor(msg.money||0));document.getElementById('money').textContent=money.toLocaleString('en-US');saveGame();hint(msg.source==='admin-starting-money'?'✅ پول شروع ادمین روی سرور ثبت شد: '+money.toLocaleString('en-US')+' سکه':'موجودی کیف پول به‌روزرسانی شد.');}
+   if(msg.type==='adminStartingMoneyResult'){if(msg.ok){pendingAdminMoney=null;document.getElementById('adminEnterCity').disabled=false;document.getElementById('adminEnterCity').textContent='ورود به شهر';hint('✅ مبلغ دقیقاً روی حساب ذخیره شد: '+Number(msg.amount).toLocaleString('en-US')+' سکه');}else{hint('❌ '+(msg.message||'ثبت پول ناموفق بود.'));pendingAdminMoney=null;document.getElementById('adminEnterCity').disabled=false;document.getElementById('adminEnterCity').textContent='ورود به شهر';}}
    if(msg.type==='adminResult'){hint(msg.message||'');if(msg.ok&&isAdmin)sendAdminList();}
    if(msg.type==='adminPlayers'){renderAdminPlayers(msg.players||[]);}
    if(msg.type==='adminLogs'){const logs=(msg.logs||[]).map(x=>new Date(x.at).toLocaleString()+' · '+x.admin+' · '+x.action+' · '+x.detail).join('<br>');phoneContent.innerHTML='<b>📋 گزارش مدیر</b><p class="muted">'+(logs||'گزارشی ثبت نشده')+'</p><button id="backAdmin">بازگشت</button>';document.getElementById('backAdmin').onclick=sendAdminList;}
@@ -668,12 +742,14 @@ function connectMultiplayer(){
    if(multiplayerSocket!==socket)return;
    localPlayerId=null;
    multiplayerSocket=null;
+   if(pendingAdminAuth){failPendingAdminConnection('❌ سرور ایران‌شهر اجرا نیست یا اتصال برقرار نشد. ابتدا فایل START_LOCAL.bat را اجرا کن.');return;}
    scheduleReconnect();
   });
 
   socket.addEventListener('error',()=>{
    if(multiplayerSocket===socket){
     onlineStatus.textContent='⚠ خطای ارتباط؛ تلاش برای اتصال مجدد...';
+    if(pendingAdminAuth){multiplayerSocket=null;failPendingAdminConnection('❌ به سرور وصل نشدیم؛ فایل START_LOCAL.bat را اجرا کن و دوباره امتحان کن.');try{socket.close();}catch(e){}}
    }
   });
  }catch(e){
@@ -760,6 +836,118 @@ bikePart(new THREE.BoxGeometry(.5,.18,.22),bikeRed,0,1.22,1.12);
 bikePart(new THREE.BoxGeometry(.3,.08,.2),mat(0xffe6a0),0,1.05,1.25);
 hondaBike.visible=false;scene.add(hondaBike);
 const showroomHonda=hondaBike.clone(true);showroomHonda.visible=true;showroomHonda.position.set(showroom.x+5,.05,showroom.z+showroom.d/2+5);scene.add(showroomHonda);
+// آرامگاه کوروش بزرگ؛ میدان مستقل پاسارگاد در حاشیه شهر، متصل به شبکه جاده‌ها
+// چهارراه موجود در مختصات ( -160, -80 ) ورودی اصلی میدان است.
+const pasargadCenter=new THREE.Vector3(-160,0,-80);
+const pasargadGarden=new THREE.Group();
+scene.add(pasargadGarden);
+
+// کف میدان و چمن‌کاری گسترده
+const gardenGrass=new THREE.Mesh(
+ new THREE.PlaneGeometry(68,64),
+ new THREE.MeshStandardMaterial({color:0x477d3d,roughness:1})
+);
+gardenGrass.rotation.x=-Math.PI/2;
+gardenGrass.position.set(-160,.045,-80);
+pasargadGarden.add(gardenGrass);
+
+// مسیر اصلی آسفالته از جاده شرقی شهر تا دروازه میدان
+const pasargadRoadMat=new THREE.MeshStandardMaterial({color:0x303942,roughness:.95});
+const pasargadRoad=new THREE.Mesh(new THREE.PlaneGeometry(42,12),pasargadRoadMat);
+pasargadRoad.rotation.x=-Math.PI/2;
+pasargadRoad.position.set(-139,.065,-80);
+pasargadGarden.add(pasargadRoad);
+
+// مسیر سنگ‌فرش از دروازه تا آرامگاه مرکزی
+const pasargadPathMat=new THREE.MeshStandardMaterial({color:0xc8b995,roughness:.95});
+function addPasargadPath(w,d,x,z){
+ const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),pasargadPathMat);
+ p.rotation.x=-Math.PI/2;
+ p.position.set(x,.085,z);
+ pasargadGarden.add(p);
+}
+addPasargadPath(9,38,-160,-80);
+addPasargadPath(42,8,-160,-80);
+
+// باغچه‌های گل در چهار گوشه میدان
+const pasargadFlowerColors=[0xe84d72,0xffd447,0xffffff,0xa879e8,0xff8c42];
+const pasargadFlowerMats=pasargadFlowerColors.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.8}));
+const pasargadLeafMat=new THREE.MeshStandardMaterial({color:0x286b35,roughness:1});
+const pasargadSoilMat=new THREE.MeshStandardMaterial({color:0x57412c,roughness:1});
+function addPasargadFlowerBed(x,z,w,d,count){
+ const soil=new THREE.Mesh(new THREE.BoxGeometry(w,.16,d),pasargadSoilMat);
+ soil.position.set(x,.14,z);pasargadGarden.add(soil);
+ for(let i=0;i<count;i++){
+  const fx=x-w/2+1+(i*7%(Math.max(2,Math.floor(w-1))));
+  const fz=z-d/2+1+(i*11%(Math.max(2,Math.floor(d-1))));
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.48,5),pasargadLeafMat);
+  stem.position.set(fx,.43,fz);pasargadGarden.add(stem);
+  const bloom=new THREE.Mesh(new THREE.SphereGeometry(.19,7,6),pasargadFlowerMats[i%pasargadFlowerMats.length]);
+  bloom.position.set(fx,.72,fz);pasargadGarden.add(bloom);
+ }
+}
+addPasargadFlowerBed(-185,-103,13,5,22);
+addPasargadFlowerBed(-135,-103,13,5,22);
+addPasargadFlowerBed(-185,-57,13,5,22);
+addPasargadFlowerBed(-135,-57,13,5,22);
+addPasargadFlowerBed(-181,-108,20,3,20);
+addPasargadFlowerBed(-139,-52,20,3,20);
+
+// درختان فقط در حاشیه بیرونی میدان تا مسیر و آرامگاه مسدود نشوند
+const pasargadTrunkMat=new THREE.MeshStandardMaterial({color:0x76502e,roughness:1});
+const pasargadTreeMat=new THREE.MeshStandardMaterial({color:0x2f713b,roughness:1});
+function addPasargadTree(x,z){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28,.42,3,8),pasargadTrunkMat);
+ trunk.position.set(x,1.5,z);pasargadGarden.add(trunk);
+ for(const [y,r] of [[3.1,1.8],[4.2,1.35]]){
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(r,9,8),pasargadTreeMat);
+  crown.position.set(x,y,z);crown.castShadow=true;pasargadGarden.add(crown);
+ }
+}
+for(const [x,z] of [[-188,-108],[-132,-108],[-188,-52],[-132,-52],[-190,-80],[-130,-80]]){
+ addPasargadTree(x,z);
+}
+
+// بنای آرامگاه کوروش در مرکز میدان، با الهام از بنای تاریخی پاسارگاد
+const pasargadGroup=new THREE.Group();
+const pasargadStoneMat=new THREE.MeshStandardMaterial({color:0xd8c7a2,roughness:.92});
+const pasargadBase=new THREE.Mesh(new THREE.BoxGeometry(19,1,15),pasargadStoneMat);
+pasargadBase.position.y=.5;pasargadGroup.add(pasargadBase);
+const pasargadStep=new THREE.Mesh(new THREE.BoxGeometry(16,1.1,12),pasargadStoneMat);
+pasargadStep.position.y=1.55;pasargadGroup.add(pasargadStep);
+const pasargadBody=new THREE.Mesh(new THREE.BoxGeometry(9,5.2,7),pasargadStoneMat);
+pasargadBody.position.y=4.7;pasargadGroup.add(pasargadBody);
+const pasargadRoof=new THREE.Mesh(new THREE.BoxGeometry(10,1,8),pasargadStoneMat);
+pasargadRoof.position.y=7.8;pasargadGroup.add(pasargadRoof);
+const pasargadRoofTop=new THREE.Mesh(new THREE.ConeGeometry(5.5,2,4),pasargadStoneMat);
+pasargadRoofTop.position.y=9.2;pasargadRoofTop.rotation.y=Math.PI/4;pasargadGroup.add(pasargadRoofTop);
+for(const obj of pasargadGroup.children){obj.castShadow=true;obj.receiveShadow=true;}
+pasargadGroup.position.copy(pasargadCenter);
+scene.add(pasargadGroup);
+
+// هلیکوپتر نمایشگاهی و وسیله قابل پرواز
+const helicopter=new THREE.Group();
+const heliBody=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),mat(0xd8dce0,.55));heliBody.scale.set(1.15,.62,1.9);heliBody.position.y=1.25;helicopter.add(heliBody);
+const heliGlass=new THREE.Mesh(new THREE.SphereGeometry(.72,16,12),new THREE.MeshStandardMaterial({color:0x4c91ad,metalness:.25,roughness:.2}));heliGlass.scale.set(1,.65,.65);heliGlass.position.set(0,1.45,-1.35);helicopter.add(heliGlass);
+const heliTail=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,3.2,10),mat(0xbfc6cc));heliTail.rotation.x=Math.PI/2;heliTail.position.set(0,1.35,2.25);helicopter.add(heliTail);
+const heliSkidMat=mat(0x252a30);for(const x of [-.8,.8]){const skid=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,3.2,8),heliSkidMat);skid.rotation.z=Math.PI/2;skid.position.set(x,.48,0);helicopter.add(skid);}
+const mast=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.8,8),heliSkidMat);mast.position.y=2;helicopter.add(mast);
+const rotor=new THREE.Group();for(let i=0;i<4;i++){const blade=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,5.5),mat(0x252a30));blade.rotation.y=i*Math.PI/2;rotor.add(blade);}rotor.position.y=2.42;helicopter.add(rotor);
+const tailRotor=new THREE.Group();for(let i=0;i<3;i++){const blade=new THREE.Mesh(new THREE.BoxGeometry(.08,.95,.12),mat(0x252a30));blade.rotation.z=i*Math.PI*2/3;tailRotor.add(blade);}tailRotor.position.set(0,1.35,3.8);helicopter.add(tailRotor);
+helicopter.scale.setScalar(.9);helicopter.visible=false;scene.add(helicopter);
+const showroomHeli=helicopter.clone(true);showroomHeli.visible=false;showroomHeli.position.set(showroom.x-5,.05,showroom.z+showroom.d/2+5);scene.add(showroomHeli);
+let ownedHelicopter=false,onHelicopter=false;
+let heliVerticalSpeed=0;
+// بارگذاری مدل GLB ارسالی پراید؛ در صورت شکست، مدل هندسی اصلی باقی می‌ماند
+const prideModelRoot=new THREE.Group();car.add(prideModelRoot);
+new GLTFLoader().load('/assets/pride.glb',gltf=>{
+ const model=gltf.scene;const box=new THREE.Box3().setFromObject(model);const size=box.getSize(new THREE.Vector3());
+ const maxDim=Math.max(size.x,size.y,size.z)||1;model.scale.setScalar(4.6/maxDim);
+ const scaledBox=new THREE.Box3().setFromObject(model);model.position.y-=scaledBox.min.y;model.position.x-=(scaledBox.min.x+scaledBox.max.x)/2;model.position.z-=(scaledBox.min.z+scaledBox.max.z)/2;
+ prideModelRoot.add(model);prideModelRoot.position.set(0,0,0);
+ car.children.filter(c=>c!==prideModelRoot).forEach(c=>c.visible=false);
+},undefined,error=>console.warn('Pride GLB load failed; fallback car remains visible',error));
+
 let ownedHonda=false,onHonda=false;
 
 const lampMat=new THREE.MeshBasicMaterial({color:0xffedaa});
@@ -971,7 +1159,7 @@ function loadSavedGame(){
   if(Number.isFinite(s.carRotation))car.rotation.y=s.carRotation;
   if(s.inCar===true){inCar=true;player.visible=false;}
   programmerSkinActive=currentProfessionSkin==='programmer';
-  ownedPride=s.ownedPride===true;ownedHonda=s.ownedHonda===true;if(ownedHonda){hondaBike.visible=true;hondaBike.position.set(showroom.x+5,.05,showroom.z+showroom.d/2+5);}if(ownedPride){carBody.material.color.setHex(0xc7d1d7);cabin.material.color.setHex(0x31566b);}
+  ownedPride=s.ownedPride===true;ownedHonda=s.ownedHonda===true;ownedHelicopter=s.ownedHelicopter===true;if(ownedHelicopter){helicopter.visible=true;helicopter.position.set(showroom.x-5,.05,showroom.z+showroom.d/2+5);}if(ownedHonda){hondaBike.visible=true;hondaBike.position.set(showroom.x+5,.05,showroom.z+showroom.d/2+5);}if(ownedPride){carBody.material.color.setHex(0xc7d1d7);cabin.material.color.setHex(0x31566b);}
   document.getElementById('money').textContent=money;
  }catch(e){console.warn('Save could not be loaded',e);}
 }
@@ -983,7 +1171,7 @@ function saveGame(){
   const data={
    name:(document.getElementById('playerName').value||'بازیکن').trim().slice(0,18),
    money,fuel,ownedSkins:[...ownedSkins],carParked,professionSkin:currentProfessionSkin,playerX:playerPos.x,playerZ:playerPos.z,playerRotation:player.rotation.y,
-   carX:car.position.x,carZ:car.position.z,carRotation:car.rotation.y,inCar,ownedPride,ownedHonda,programmerSkinActive
+   carX:car.position.x,carZ:car.position.z,carRotation:car.rotation.y,inCar,ownedPride,ownedHonda,ownedHelicopter,programmerSkinActive
   };
   localStorage.setItem(SAVE_KEY,JSON.stringify(data));
  }catch(e){console.warn('Save could not be stored',e);}
@@ -1006,6 +1194,7 @@ window.addEventListener('keydown',e=>{
  if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
  if(k===' '&&!insideBuilding)jump();
  if(k==='e'){
+ if(onHelicopter){onHelicopter=false;player.visible=true;player.position.set(helicopter.position.x+2,0,helicopter.position.z);hint('از هلیکوپتر پیاده شدی.');saveGame();return;}
  if(isPolice&&!isPrisoner&&!inCar){
   let nearest=null,best=5;
   for(const [id,g] of remotePlayers){const d=Math.hypot(player.position.x-g.position.x,player.position.z-g.position.z);if(d<best){best=d;nearest=id;}}
@@ -1104,6 +1293,41 @@ window.addEventListener('pointercancel',endTouchLook,{capture:true});
 window.addEventListener('blur',()=>{resetMobileJoy();touchSprint=false;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){resetMobileJoy();touchSprint=false;}});
 
+
+
+let pendingAdminAuth=null;
+let pendingAdminMoney=null;
+const adminLoginBox=document.getElementById('adminLoginBox');
+document.getElementById('openAdminLogin').onclick=()=>{
+ adminLoginBox.style.display=adminLoginBox.style.display==='block'?'none':'block';
+ document.getElementById('adminLoginMessage').textContent='';
+};
+document.getElementById('adminCredentialsNext').onclick=()=>{
+ const username=document.getElementById('adminUsernameInput').value.trim();
+ const password=document.getElementById('adminPasswordInput').value;
+ const msg=document.getElementById('adminLoginMessage');
+ if(!username||!password){msg.textContent='اسم و رمز ادمین را وارد کن.';return;}
+ // Fast client-side feedback only; the server repeats this check securely.
+ if(password!=='MamadNox_01'){msg.textContent='❌ نام کاربری یا رمز عبور اشتباه است!';return;}
+ pendingAdminAuth={username,password};
+ document.getElementById('adminCredentialsStep').style.display='none';
+ document.getElementById('adminMoneyStep').style.display='block';
+ msg.textContent='حساب مدیر پس از اتصال به سرور بررسی می‌شود.';
+};
+document.getElementById('adminBackLogin').onclick=()=>{
+ document.getElementById('adminMoneyStep').style.display='none';
+ document.getElementById('adminCredentialsStep').style.display='block';
+};
+document.getElementById('adminEnterCity').onclick=()=>{
+ const amount=Number(document.getElementById('adminStartingMoney').value);
+ const msg=document.getElementById('adminLoginMessage');
+ if(!Number.isSafeInteger(amount)||amount<0||amount>100000000){msg.textContent='مبلغ باید بین ۰ تا ۱۰۰٬۰۰۰٬۰۰۰ سکه باشد.';return;}
+ if(!pendingAdminAuth){msg.textContent='ابتدا اسم و رمز مدیر را وارد کن.';return;}
+ pendingAdminMoney=amount;
+ document.getElementById('adminEnterCity').disabled=true;
+ document.getElementById('adminEnterCity').textContent='در حال ورود...';
+ document.getElementById('startBtn').click();
+};
 
 document.getElementById('startBtn').onclick=()=>{
  document.getElementById('start').style.display='none';document.getElementById('hud').style.display='block';
@@ -1234,9 +1458,11 @@ document.querySelectorAll('.phoneApp').forEach(btn=>btn.addEventListener('click'
   drawSkinCards();
  }else if(app==='alliance'){renderAllianceApp();sendAllianceCommand('alliance:list');}
  else if(app==='vehicles'){
-  phoneContent.innerHTML='<b>🏍 نمایشگاه وسایل نقلیه</b><p class="muted">هوندا ۱۲۵ · قیمت ۲۵۰۰ سکه</p><button id="buyHonda">'+(ownedHonda?'✅ موتور خریداری شده':'خرید هوندا ۱۲۵ · ۲۵۰۰ سکه')+'</button><button id="rideHonda" class="secondary">'+(onHonda?'پیاده شدن':'سوار شدن')+'</button><p class="muted">برای سوار شدن ابتدا موتور را خریداری کن.</p>';
+  phoneContent.innerHTML='<b>🚘 نمایشگاه وسایل نقلیه</b><p class="muted">هوندا ۱۲۵ · ۲۵۰۰ سکه</p><button id="buyHonda">'+(ownedHonda?'✅ موتور خریداری شده':'خرید هوندا ۱۲۵ · ۲۵۰۰ سکه')+'</button><button id="rideHonda" class="secondary">'+(onHonda?'پیاده شدن':'سوار شدن')+'</button><hr><b>🚁 هلیکوپتر</b><p class="muted">هلیکوپتر قابل پرواز · ۵۰۰۰ سکه</p><button id="buyHelicopter">'+(ownedHelicopter?'✅ هلیکوپتر خریداری شده':'خرید هلیکوپتر · ۵۰۰۰ سکه')+'</button><button id="rideHelicopter" class="secondary">'+(onHelicopter?'خروج از هلیکوپتر':'سوار شدن / پرواز')+'</button><p class="muted">کنترل پرواز: WASD حرکت، Space صعود، Shift نزول، E خروج. در موبایل از دکمه‌های حرکتی استفاده کن.</p>';
   document.getElementById('buyHonda').onclick=()=>{if(ownedHonda){hint('موتور را قبلاً خریدی.');return;}if(money<2500){hint('برای خرید هوندا ۱۲۵ به ۲۵۰۰ سکه نیاز داری.');return;}money-=2500;ownedHonda=true;document.getElementById('money').textContent=money;hondaBike.visible=true;hondaBike.position.set(showroom.x+5,.05,showroom.z+showroom.d/2+5);saveGame();hint('هوندا ۱۲۵ خریداری شد!');};
   document.getElementById('rideHonda').onclick=()=>{if(!ownedHonda){hint('اول هوندا ۱۲۵ را خریداری کن.');return;}onHonda=!onHonda;inCar=false;player.visible=true;hondaBike.visible=true;if(onHonda)hint('سوار هوندا ۱۲۵ شدی؛ با WASD حرکت کن.');else hint('از موتور پیاده شدی.');saveGame();};
+  document.getElementById('buyHelicopter').onclick=()=>{if(ownedHelicopter){hint('هلیکوپتر را قبلاً خریدی.');return;}if(money<5000){hint('برای خرید هلیکوپتر ۵۰۰۰ سکه لازم داری.');return;}money-=5000;ownedHelicopter=true;helicopter.visible=true;helicopter.position.set(showroom.x-5,.05,showroom.z+showroom.d/2+5);showroomHeli.visible=false;document.getElementById('money').textContent=money;saveGame();hint('🚁 هلیکوپتر خریداری شد؛ کنار نمایشگاه منتظر توست!');document.getElementById('buyHelicopter').textContent='✅ هلیکوپتر خریداری شد';};
+  document.getElementById('rideHelicopter').onclick=()=>{if(!ownedHelicopter){hint('اول هلیکوپتر را از نمایشگاه بخر.');return;}onHelicopter=!onHelicopter;onHonda=false;inCar=false;player.visible=!onHelicopter;if(onHelicopter){helicopter.position.set(player.position.x,Math.max(1,helicopter.position.y),player.position.z);hint('🚁 سوار شدی؛ WASD حرکت، Space صعود، Shift نزول و E خروج.');}else{player.position.set(helicopter.position.x+2,0,helicopter.position.z);player.visible=true;hint('از هلیکوپتر پیاده شدی.');}saveGame();};
  }
  else if(app==='pvp'){renderPvpApp();}
  else if(app==='transfer'){renderTransferApp();}
@@ -1251,7 +1477,7 @@ const map=document.getElementById('map'),ctx=map.getContext('2d');
 function drawMap(){
  ctx.fillStyle='#29483b';ctx.fillRect(0,0,180,180);ctx.strokeStyle='#a5b0b3';ctx.lineWidth=7;
  for(let i=-4;i<=4;i++){const p=90+i*20;ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,180);ctx.stroke();ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(180,p);ctx.stroke();}
- ctx.fillStyle='#ff4b55';ctx.beginPath();ctx.arc(90+120/360*180,90+120/360*180,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#29e6ff';ctx.fillRect(90+company.x/360*180-3,90+company.z/360*180-3,7,7);ctx.fillStyle='#ffcf54';ctx.fillRect(90+showroom.x/360*180-3,90+showroom.z/360*180-3,7,7);for(const b of [policeStation,mechanicShop,deliveryCenter,traderOffice,gasStation]){ctx.fillStyle=b.kind==='gas'?'#19e4c2':'#ffcf54';ctx.fillRect(90+b.x/360*180-3,90+b.z/360*180-3,7,7);}
+ ctx.fillStyle='#ff4b55';ctx.beginPath();ctx.arc(90+120/360*180,90+120/360*180,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#29e6ff';ctx.fillRect(90+company.x/360*180-3,90+company.z/360*180-3,7,7);ctx.fillStyle='#ffcf54';ctx.fillRect(90+showroom.x/360*180-3,90+showroom.z/360*180-3,7,7);ctx.fillStyle='#e4d0a0';ctx.fillRect(90+82/360*180-4,90+112/360*180-4,8,8);for(const b of [policeStation,mechanicShop,deliveryCenter,traderOffice,gasStation]){ctx.fillStyle=b.kind==='gas'?'#19e4c2':'#ffcf54';ctx.fillRect(90+b.x/360*180-3,90+b.z/360*180-3,7,7);}
  const p=inCar?car.position:player.position;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(90+p.x/360*180,90+p.z/360*180,5,0,Math.PI*2);ctx.fill();
  ctx.strokeStyle='#00eaff';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(90+p.x/360*180,90+p.z/360*180);ctx.lineTo(90+target.x/360*180,90+target.z/360*180);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#00eaff';ctx.beginPath();ctx.arc(90+target.x/360*180,90+target.z/360*180,5,0,Math.PI*2);ctx.fill();
 }
@@ -1259,8 +1485,33 @@ function drawMap(){
 
 // انتخاب مقصد از روی نقشه
 const mapPanel=document.getElementById('mapPanel');
-const destinationList=[home,cafe,hospital,shop,market,company,showroom,policeStation,mechanicShop,deliveryCenter,traderOffice,gasStation,{x:120,z:120,d:0,kind:'pvp',label:'منطقه PVP'}];
-function openMapPicker(){const root=document.getElementById('mapDestinations');root.innerHTML='';for(const b of destinationList){const btn=document.createElement('button');btn.className='mapDest';btn.innerHTML='<span>'+({home:'🏠',cafe:'☕',hospital:'🏥',shop:'🛍️',market:'🛒',company:'💻',showroom:'🚗'}[b.kind]||'📍')+' '+b.label+'</span><b>رفتن ←</b>';btn.onclick=()=>{target.set(b.x,0,b.z+(b.d||0)/2+4);marker.position.copy(target);mapPanel.style.display='none';document.getElementById('mission').innerHTML='🧭 مسیریابی فعال: '+b.label+'<br>نشان آبی را دنبال کن';hint('مسیریابی تا '+b.label+' فعال شد؛ نشان آبی را دنبال کن.');};root.appendChild(btn);}mapPanel.style.display='flex';}
+const destinationList=[home,cafe,hospital,shop,market,company,showroom,{x:-160,z:-80,d:0,kind:'pasargadae',label:'آرامگاه کوروش بزرگ · میدان سرسبز پاسارگاد'},policeStation,mechanicShop,deliveryCenter,traderOffice,gasStation,{x:120,z:120,d:0,kind:'pvp',label:'منطقه PVP'}];
+function openMapPicker(){
+ const root=document.getElementById('mapDestinations');root.innerHTML='';
+ for(const b of destinationList){
+  const row=document.createElement('div');row.className='mapDest';
+  const icon=({home:'🏠',cafe:'☕',hospital:'🏥',shop:'🛍️',market:'🛒',company:'💻',showroom:'🚗',pasargadae:'🏛️'}[b.kind]||'📍');
+  const info=document.createElement('span');info.className='mapDestInfo';info.textContent=icon+' '+b.label;
+  const actions=document.createElement('div');actions.className='mapDestActions';
+  const routeBtn=document.createElement('button');routeBtn.className='secondary';routeBtn.textContent='🧭 مسیریابی';
+  routeBtn.onclick=()=>{target.set(b.x,0,b.z+(b.d||0)/2+4);marker.position.copy(target);mapPanel.style.display='none';document.getElementById('mission').innerHTML='🧭 مسیریابی فعال: '+b.label+'<br>نشان آبی را دنبال کن';hint('مسیریابی تا '+b.label+' فعال شد؛ نشان آبی را دنبال کن.');};
+  const fastBtn=document.createElement('button');fastBtn.className='mapFastTravel';fastBtn.textContent='🚀 رفتن سریع';
+  fastBtn.onclick=()=>{
+   if(isPrisoner){hint('هنگام بازداشت امکان رفتن سریع وجود ندارد.');return;}
+   const x=b.kind==='pasargadae'?-130:b.x,z=b.kind==='pasargadae'?-80:b.z+(b.d||0)/2+4;
+   insideBuilding=null;onHelicopter=false;
+   if(inCar){car.position.set(x,0,z);car.visible=true;}
+   else{player.position.set(x,0,z);player.visible=true;}
+   target.set(x,0,z);marker.position.copy(target);
+   mapPanel.style.display='none';
+   document.getElementById('mission').innerHTML='🚀 رسیدی به: '+b.label;
+   hint('🚀 با موفقیت به '+b.label+' منتقل شدی!');
+   saveGame();
+  };
+  actions.append(routeBtn,fastBtn);row.append(info,actions);root.appendChild(row);
+ }
+ mapPanel.style.display='flex';
+}
 document.getElementById('map').addEventListener('click',openMapPicker);
 document.getElementById('closeMap').onclick=()=>mapPanel.style.display='none';
 
@@ -1272,11 +1523,14 @@ function dayNight(dt){
  scene.background=sky;scene.fog.color.copy(sky);
  document.getElementById('clock').textContent=daylight>.55?'☀ روز':'🌙 شب';
  const night=THREE.MathUtils.clamp((.48-daylight)*3,0,1);
- for(const lamp of streetLights){lamp.light.intensity=night*1.7;lamp.bulb.material.color.setHex(night>.2?0xffe2a0:0x777777);}
+ for(const lamp of streetLights){lamp.light.intensity=night*0.75;lamp.bulb.material.color.setHex(night>.2?0xffe2a0:0x777777);}
 }
 
 const desiredCamera=new THREE.Vector3();
 function update(dt){
+ if(ownedHelicopter){showroomHeli.rotation.y+=dt*.12;showroomHeli.visible=!ownedHelicopter;}
+ if(onHelicopter){const turn=(keys['a']?-1:0)+(keys['d']?1:0);helicopter.rotation.y+=turn*dt*1.25;const forward=(keys['w']?1:0)-(keys['s']?1:0);const dir=new THREE.Vector3(Math.sin(helicopter.rotation.y),0,Math.cos(helicopter.rotation.y));helicopter.position.addScaledVector(dir,forward*dt*13);if(keys[' '])helicopter.position.y=Math.min(65,helicopter.position.y+dt*9);if(keys['shift'])helicopter.position.y=Math.max(0,helicopter.position.y-dt*8);rotor.rotation.y+=dt*24;tailRotor.rotation.z+=dt*18;player.position.set(helicopter.position.x,0,helicopter.position.z);camera.position.y+=((helicopter.position.y+8)-camera.position.y)*Math.min(1,dt*4);return;}
+
  if(isPrisoner){
   player.position.set(THREE.MathUtils.clamp(player.position.x,139,151),0,THREE.MathUtils.clamp(player.position.z,-151,-139));
   inCar=false;player.visible=true;
