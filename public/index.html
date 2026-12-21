@@ -166,7 +166,7 @@ canvas{touch-action:none;overscroll-behavior:none}html,body{overscroll-behavior:
   <button class="phoneApp" data-app="alliance"><b>🤝</b>اتحاد</button>
   <button class="phoneApp" data-app="character"><b>🧑‍💻</b>شخصیت</button>
   <button class="phoneApp" data-app="chat"><b>💬</b>چت شهر</button>
-  <button class="phoneApp" data-app="transfer"><b>💸</b>انتقال پول</button>\n  <button class="phoneApp" data-app="vehicles"><b>🏍️</b>وسایل نقلیه</button>\n  <button class="phoneApp" data-app="pvp"><b>⚔️</b>PVP</button>
+  <button class="phoneApp" data-app="transfer"><b>💸</b>انتقال پول</button>\n  <button class="phoneApp" data-app="pvp"><b>⚔️</b>PVP</button>
   <button class="phoneApp" data-app="admin" id="adminPhoneApp" style="display:none"><b>🛡️</b>مدیریت</button>
  </div>
  <div id="phoneContent"></div>
@@ -191,6 +191,8 @@ canvas{touch-action:none;overscroll-behavior:none}html,body{overscroll-behavior:
   <button id="wearJobSkinBtn" style="display:none;width:100%;margin-top:8px;background:linear-gradient(110deg,#335ca8,#1b9ab5)">👔 پوشیدن لباس این شغل</button>
   <button id="programmerWorkBtn" style="display:none;width:100%;margin-top:12px;background:linear-gradient(110deg,#087e9d,#13a77a)">💻 شروع برنامه‌نویسی</button>
   <button id="buyPrideBtn" style="display:none;width:100%;margin-top:12px">🚗 خرید پراید · ۱۲۰۰ سکه</button>
+  <button id="buyHondaBtn" style="display:none;width:100%;margin-top:8px">🏍️ خرید هوندا ۱۲۵ · ۲۵۰۰ سکه</button>
+  <button id="buyHeliBtn" style="display:none;width:100%;margin-top:8px">🚁 خرید هلیکوپتر · ۵۰۰۰ سکه</button>
   <button id="garageBtn" style="display:none;width:100%;margin-top:10px;background:linear-gradient(110deg,#3b657f,#298b74)">🚘 پارک ماشین در گاراژ</button>
   <button class="secondary" id="leaveShop" style="width:100%;margin-top:14px">خروج از ساختمان (E)</button>
  </div>
@@ -474,7 +476,27 @@ function makeDetailedCharacter(shirtColor=0x1d5e9d, nameTag=null, allowSkinSwitc
  const traderGear=new THREE.Group();professionAccessories.add(traderGear);
  const tie=new THREE.Mesh(new THREE.ConeGeometry(.09,.42,4),material(0x8d2632));tie.position.set(0,1.65,.39);traderGear.add(tie);
  const gearGroups={police:policeGear,mechanic:mechanicGear,delivery:courierGear,hospital:doctorGear,trader:traderGear};
+ const baseCharacterParts=[...g.children];
+ const specialSkins=new THREE.Group();g.add(specialSkins);
+ const spongeSkin=new THREE.Group();specialSkins.add(spongeSkin);
+ const spongeYellow=material(0xffdf35), spongePore=material(0xe9b92a), spongeWhite=material(0xffffff), spongeBlue=material(0x2999e8), spongeBlack=material(0x171717), spongeRed=material(0xc93232), spongeBrown=material(0x8b542b);
+ const spongeBody=new THREE.Mesh(new THREE.BoxGeometry(.82,.9,.48),spongeYellow);spongeBody.position.set(0,1.58,0);spongeBody.scale.set(1,.98,1);spongeSkin.add(spongeBody);
+ for(const [x,y,r] of [[-.29,1.83,.045],[.28,1.72,.035],[-.25,1.35,.03],[.3,1.42,.05],[0,1.95,.025]]){const pore=new THREE.Mesh(new THREE.CircleGeometry(r,10),spongePore);pore.position.set(x,y,.247);spongeSkin.add(pore);}
+ for(const x of [-.15,.15]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.105,14,10),spongeWhite);eye.position.set(x,2.55,.27);spongeSkin.add(eye);const iris=new THREE.Mesh(new THREE.SphereGeometry(.047,12,8),spongeBlue);iris.position.set(x,2.55,.36);spongeSkin.add(iris);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.023,10,8),spongeBlack);pupil.position.set(x,2.55,.4);spongeSkin.add(pupil);}
+ const smile=new THREE.Mesh(new THREE.TorusGeometry(.13,.018,8,20,Math.PI),spongeRed);smile.rotation.z=Math.PI;spongeSkin.add(smile);
+ const spongePants=new THREE.Mesh(new THREE.BoxGeometry(.78,.25,.46),spongeBrown);spongePants.position.set(0,1.12,0);spongeSkin.add(spongePants);
+ const spongeTie=new THREE.Mesh(new THREE.ConeGeometry(.075,.22,3),spongeRed);spongeTie.position.set(0,1.38,.25);spongeSkin.add(spongeTie);
+ const patrickSkin=new THREE.Group();specialSkins.add(patrickSkin);
+ const pink=material(0xf28bb5), green=material(0x65b94b), purple=material(0x8c4a91);
+ const starShape=new THREE.Shape();starShape.moveTo(0,.62);for(let i=1;i<10;i++){const a=Math.PI/2+i*Math.PI/5;const r=i%2===0?.62:.28;starShape.lineTo(Math.cos(a)*r,Math.sin(a)*r);}starShape.closePath();
+ const starGeo=new THREE.ExtrudeGeometry(starShape,{depth:.22,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.035,bevelThickness:.035});const starBody=new THREE.Mesh(starGeo,pink);starBody.position.set(-.0,1.45,-.11);patrickSkin.add(starBody);
+ for(const x of [-.14,.14]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.085,12,8),spongeWhite);eye.position.set(x,2.48,.17);patrickSkin.add(eye);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.03,10,8),spongeBlack);pupil.position.set(x,2.48,.245);patrickSkin.add(pupil);}
+ const patrickShorts=new THREE.Mesh(new THREE.CylinderGeometry(.34,.38,.36,12),green);patrickShorts.position.set(0,1.12,0);patrickSkin.add(patrickShorts);
+ for(const x of [-.2,.2]){const spot=new THREE.Mesh(new THREE.CircleGeometry(.055,10),purple);spot.position.set(x,1.18,.36);patrickSkin.add(spot);}
+ function setSpecialSkin(role){const special=role==='spongebob'||role==='patrick';baseCharacterParts.forEach(part=>part.visible=!special);specialSkins.visible=special;spongeSkin.visible=role==='spongebob';patrickSkin.visible=role==='patrick';normalLook.visible=!special;devLook.visible=false;normalHair.visible=!special;devHair.visible=false;professionAccessories.visible=!special;leftArm.visible=!special;rightArm.visible=!special;leftLeg.visible=!special;rightLeg.visible=!special;shirtMat.color.setHex(0x2479d8);}
+
  function setProgrammerSkin(enabled){
+  baseCharacterParts.forEach(part=>part.visible=true);specialSkins.visible=false;leftArm.visible=true;rightArm.visible=true;leftLeg.visible=true;rightLeg.visible=true;
   normalLook.visible=!enabled;devLook.visible=!!enabled;
   normalHair.visible=!enabled;devHair.visible=!!enabled;
   professionAccessories.visible=false;
@@ -482,6 +504,8 @@ function makeDetailedCharacter(shirtColor=0x1d5e9d, nameTag=null, allowSkinSwitc
   shirtMat.color.setHex(enabled?0x171717:0x2479d8);
  }
  function setProfessionSkin(role){
+  setSpecialSkin(role);if(role==='spongebob'||role==='patrick')return;
+  baseCharacterParts.forEach(part=>part.visible=true);specialSkins.visible=false;leftArm.visible=true;rightArm.visible=true;leftLeg.visible=true;rightLeg.visible=true;
   setProgrammerSkin(false);
   const colors={police:0x244b83,mechanic:0xb8792d,delivery:0x2879a8,hospital:0xf0f2f4,trader:0x26384d};
   if(!colors[role]){professionAccessories.visible=false;return;}
@@ -489,7 +513,7 @@ function makeDetailedCharacter(shirtColor=0x1d5e9d, nameTag=null, allowSkinSwitc
   professionAccessories.visible=true;for(const [key,group] of Object.entries(gearGroups))group.visible=key===role;
  }
  setProgrammerSkin(false);
- g.userData={leftArm,rightArm,leftLeg,rightLeg,setProgrammerSkin,setProfessionSkin};
+ g.userData={leftArm,rightArm,leftLeg,rightLeg,setProgrammerSkin,setProfessionSkin,setSpecialSkin};
  if(nameTag){
   const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCanvas.height=128;
   const c=labelCanvas.getContext('2d');c.fillStyle='rgba(4,17,29,.82)';c.beginPath();c.roundRect(8,8,496,112,28);c.fill();
@@ -835,7 +859,7 @@ bikePart(new THREE.BoxGeometry(.38,.12,.15),bikeBlack,0,1.7,.98);
 bikePart(new THREE.BoxGeometry(.5,.18,.22),bikeRed,0,1.22,1.12);
 bikePart(new THREE.BoxGeometry(.3,.08,.2),mat(0xffe6a0),0,1.05,1.25);
 hondaBike.visible=false;scene.add(hondaBike);
-const showroomHonda=hondaBike.clone(true);showroomHonda.visible=true;showroomHonda.position.set(showroom.x+5,.05,showroom.z+showroom.d/2+5);scene.add(showroomHonda);
+const showroomHonda=hondaBike.clone(true);showroomHonda.visible=true;showroomHonda.position.set(showroom.x+3.1,.28,showroom.z+1.7);showroomHonda.rotation.y=-Math.PI/2;showroomHonda.frustumCulled=false;scene.add(showroomHonda);
 // آرامگاه کوروش بزرگ؛ میدان مستقل پاسارگاد در حاشیه شهر، متصل به شبکه جاده‌ها
 // چهارراه موجود در مختصات ( -160, -80 ) ورودی اصلی میدان است.
 const pasargadCenter=new THREE.Vector3(-160,0,-80);
@@ -935,7 +959,7 @@ const mast=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.8,8),heliSkidMat);
 const rotor=new THREE.Group();for(let i=0;i<4;i++){const blade=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,5.5),mat(0x252a30));blade.rotation.y=i*Math.PI/2;rotor.add(blade);}rotor.position.y=2.42;helicopter.add(rotor);
 const tailRotor=new THREE.Group();for(let i=0;i<3;i++){const blade=new THREE.Mesh(new THREE.BoxGeometry(.08,.95,.12),mat(0x252a30));blade.rotation.z=i*Math.PI*2/3;tailRotor.add(blade);}tailRotor.position.set(0,1.35,3.8);helicopter.add(tailRotor);
 helicopter.scale.setScalar(.9);helicopter.visible=false;scene.add(helicopter);
-const showroomHeli=helicopter.clone(true);showroomHeli.visible=false;showroomHeli.position.set(showroom.x-5,.05,showroom.z+showroom.d/2+5);scene.add(showroomHeli);
+const showroomHeli=helicopter.clone(true);showroomHeli.visible=true;showroomHeli.position.set(showroom.x-5,.05,showroom.z+1);scene.add(showroomHeli);
 let ownedHelicopter=false,onHelicopter=false;
 let heliVerticalSpeed=0;
 // بارگذاری مدل GLB ارسالی پراید؛ در صورت شکست، مدل هندسی اصلی باقی می‌ماند
@@ -1071,7 +1095,9 @@ function enterInterior(b){
  document.getElementById('shopDesc').textContent=b.kind==='company'?'شرکت برنامه‌نویسی؛ پشت میز کامپیوتر کار کن.':b.kind==='showroom'?'نمایشگاه خودرو؛ پراید را بخر.':b.kind==='cafe'?'به کافه خوش آمدی؛ خوراکی بخر و انرژی بگیر.':b.kind==='hospital'?'بیمارستان؛ پزشک می‌تواند شیفت بگیرد و خدمات درمانی ارائه کند.':b.kind==='police'?'کلانتری ایران‌شهر؛ شیفت افسر پلیس را شروع کن.':b.kind==='mechanic'?'تعمیرگاه؛ مکانیک‌ها اینجا کار می‌کنند.':b.kind==='delivery'?'مرکز پیک موتوری؛ سفارش‌های شهری را تحویل بده.':b.kind==='trader'?'دفتر بازرگانی؛ خریدوفروش و تجارت شهری.':b.kind==='gas'?'پمپ بنزین؛ کنار پمپ توقف کن و با E باک را پر کن.':b.kind==='home'?'خانه شخصی تو؛ از گاراژ برای پارک و بیرون آوردن ماشین استفاده کن.':'فروشگاه؛ وسایل مورد نیازت را تهیه کن.';
  const garageBtn=document.getElementById('garageBtn');garageBtn.style.display=b.kind==='home'&&ownedPride?'block':'none';garageBtn.textContent=carParked?'🚗 بیرون آوردن ماشین از گاراژ':'🚘 پارک ماشین در گاراژ';garageBtn.onclick=()=>{if(!ownedPride){hint('اول از نمایشگاه ماشین بخر');return;}if(!carParked){if(inCar){inCar=false;player.visible=true;}car.position.set(home.x+4,0,home.z+5);car.rotation.y=Math.PI;carParked=true;car.visible=true;hint('ماشین در گاراژ خانه پارک شد');}else{car.position.set(home.x+4,0,home.z+home.d/2+5);carParked=false;car.visible=true;hint('ماشین از گاراژ بیرون آورده شد');}saveGame();garageBtn.textContent=carParked?'🚗 بیرون آوردن ماشین از گاراژ':'🚘 پارک ماشین در گاراژ';};
  const workBtn=document.getElementById('programmerWorkBtn');workBtn.style.display=b.kind==='company'?'block':'none';
- const jobBtn=document.getElementById('jobWorkBtn');const jobKey=b.kind==='police'?'police':b.kind==='mechanic'?'mechanic':b.kind==='delivery'?'delivery':b.kind==='trader'?'trader':b.kind==='hospital'?'hospital':null;insideBuilding.jobKey=jobKey;jobBtn.style.display=jobKey?'block':'none';jobBtn.textContent=jobWorking?'⏹ توقف شیفت':'شروع شیفت کاری';jobBtn.onclick=()=>{if(!jobKey)return;if(!hasSkin(jobKey)){hint('برای این شغل اول اسکین '+jobMeta[jobKey].name+' را از گوشی بخر');return;}if(currentProfessionSkin!==jobKey){hint('برای شروع شیفت باید لباس '+jobMeta[jobKey].name+' را بپوشی');return;}jobWorking=!jobWorking;jobWorkSeconds=0;jobBtn.textContent=jobWorking?'⏹ توقف شیفت':'شروع شیفت کاری';hint(jobWorking?'شیفت '+jobMeta[jobKey].name+' شروع شد؛ هر ۵ ثانیه حقوق می‌گیری':'شیفت کاری متوقف شد');};const wearBtn=document.getElementById('wearJobSkinBtn');wearBtn.style.display=jobKey?'block':'none';wearBtn.textContent=jobKey?'👔 رفتن به نمایشگاه برای خرید لباس':'پوشیدن لباس';wearBtn.onclick=()=>{hint('از برنامه شخصیت در گوشی، اسکین این شغل را خریداری و انتخاب کن');document.getElementById('phonePanel').style.display='block';};workBtn.textContent='💻 شروع برنامه‌نویسی';document.getElementById('buyPrideBtn').style.display='none';document.getElementById('buyPrideBtn').textContent=ownedPride?'✅ پراید خریداری شده':'🚗 خرید پراید · ۱۲۰۰ سکه';programmerWorking=false;workSeconds=0;
+ const jobBtn=document.getElementById('jobWorkBtn');const jobKey=b.kind==='police'?'police':b.kind==='mechanic'?'mechanic':b.kind==='delivery'?'delivery':b.kind==='trader'?'trader':b.kind==='hospital'?'hospital':null;insideBuilding.jobKey=jobKey;jobBtn.style.display=jobKey?'block':'none';jobBtn.textContent=jobWorking?'⏹ توقف شیفت':'شروع شیفت کاری';jobBtn.onclick=()=>{if(!jobKey)return;if(!hasSkin(jobKey)){hint('برای این شغل اول اسکین '+jobMeta[jobKey].name+' را از گوشی بخر');return;}if(currentProfessionSkin!==jobKey){hint('برای شروع شیفت باید لباس '+jobMeta[jobKey].name+' را بپوشی');return;}jobWorking=!jobWorking;jobWorkSeconds=0;jobBtn.textContent=jobWorking?'⏹ توقف شیفت':'شروع شیفت کاری';hint(jobWorking?'شیفت '+jobMeta[jobKey].name+' شروع شد؛ هر ۵ ثانیه حقوق می‌گیری':'شیفت کاری متوقف شد');};const wearBtn=document.getElementById('wearJobSkinBtn');wearBtn.style.display=jobKey?'block':'none';wearBtn.textContent=jobKey?'👔 رفتن به نمایشگاه برای خرید لباس':'پوشیدن لباس';wearBtn.onclick=()=>{hint('از برنامه شخصیت در گوشی، اسکین این شغل را خریداری و انتخاب کن');document.getElementById('phonePanel').style.display='block';};workBtn.textContent='💻 شروع برنامه‌نویسی';document.getElementById('buyPrideBtn').style.display='none';document.getElementById('buyPrideBtn').textContent=ownedPride?'✅ پراید خریداری شده':'🚗 خرید پراید · ۱۲۰۰ سکه';
+ document.getElementById('buyHondaBtn').style.display=b.kind==='showroom'?'block':'none';document.getElementById('buyHondaBtn').textContent=ownedHonda?'✅ هوندا ۱۲۵ خریداری شده':'🏍️ خرید هوندا ۱۲۵ · ۲۵۰۰ سکه';document.getElementById('buyHondaBtn').disabled=ownedHonda;
+ document.getElementById('buyHeliBtn').style.display=b.kind==='showroom'?'block':'none';document.getElementById('buyHeliBtn').textContent=ownedHelicopter?'✅ هلیکوپتر خریداری شده':'🚁 خرید هلیکوپتر · ۵۰۰۰ سکه';document.getElementById('buyHeliBtn').disabled=ownedHelicopter;programmerWorking=false;workSeconds=0;
  buildShopItems(b);
  document.getElementById('shopPanel').style.display='flex';
  const shopPanelEl=document.getElementById('shopPanel');
@@ -1132,7 +1158,7 @@ function nearbyBuilding(){
 let running=false,paused=false,inCar=false,money=500,sprint=false,vertical=0,grounded=true,time=0;
 let ownedPride=false;
 let fuel=100,jobWorking=false,jobWorkSeconds=0,currentProfessionSkin='citizen';
-const skinPrices={citizen:0,programmer:350,police:650,mechanic:450,delivery:300,hospital:600,trader:750,king:50000};
+const skinPrices={citizen:0,programmer:350,police:650,mechanic:450,delivery:300,hospital:600,trader:750,king:50000,spongebob:1800,patrick:1800};
 let ownedSkins=new Set(['citizen']);
 let carParked=false;
 const jobMeta={police:{name:"افسر پلیس",pay:120,spot:policeStation},mechanic:{name:"مکانیک",pay:100,spot:mechanicShop},delivery:{name:"پیک موتوری",pay:110,spot:deliveryCenter},trader:{name:"تاجر",pay:140,spot:traderOffice},hospital:{name:"پزشک",pay:130,spot:hospital}};
@@ -1140,6 +1166,18 @@ function hasSkin(role){return ownedSkins.has(role);}
 function updateFuelHud(){const hud=document.getElementById("fuelHud");if(hud){hud.style.display=ownedPride?"block":"none";document.getElementById("fuelValue").textContent=Math.max(0,Math.ceil(fuel));}}
 function nearestPump(position=car.position){let best=null,d=1e9;for(const p of fuelPumps){const q=new THREE.Vector3(p.position.x,0,p.position.z);const dist=position.distanceTo(q);if(dist<d){best=p;d=dist;}}return d<9?best:null;}
 function refuelCar(){if(!ownedPride){hint("اول باید ماشین داشته باشی");return;}const pump=nearestPump(inCar?car.position:player.position);if(!pump){hint("به یکی از پمپ‌ها نزدیک شو");return;}const carNear=car.position.distanceTo(new THREE.Vector3(pump.position.x,0,pump.position.z))<9;const totalCost=100+(carNear?0:150);if(fuel>=100){hint("باک بنزین پر است");return;}if(money<totalCost){hint(carNear?"برای پر کردن باک ۱۰۰ سکه لازم داری":"برای یدک‌کش و سوخت‌گیری ۲۵۰ سکه لازم داری");return;}if(!carNear){car.position.set(pump.position.x,0,pump.position.z+3);car.rotation.y=Math.PI;hint("🚚 یدک‌کش ماشین را به پمپ رساند؛ در حال سوخت‌گیری...");}money-=totalCost;fuel=100;document.getElementById("money").textContent=money;updateFuelHud();saveGame();hint(carNear?"⛽ باک پر شد؛ ۱۰۰ سکه پرداخت کردی":"⛽ ماشین با یدک‌کش به پمپ رسید و باکش پر شد؛ ۲۵۰ سکه پرداخت کردی");}
+function buyHondaFromShowroom(){
+ if(ownedHonda){hint('هوندا ۱۲۵ را قبلاً خریدی.');return;}
+ if(money<2500){hint('برای خرید هوندا ۱۲۵ به ۲۵۰۰ سکه نیاز داری.');return;}
+ money-=2500;ownedHonda=true;document.getElementById('money').textContent=money;hondaBike.visible=true;
+ hondaBike.position.set(showroom.x+5,.05,showroom.z+showroom.d/2+5);showroomHonda.visible=true;saveGame();hint('🏍️ هوندا ۱۲۵ خریداری شد؛ موتور شخصی بیرون نمایشگاه قرار گرفت و مدل نمایشی داخل ویترین باقی ماند!');
+}
+function buyHelicopterFromShowroom(){
+ if(ownedHelicopter){hint('هلیکوپتر را قبلاً خریدی.');return;}
+ if(money<5000){hint('برای خرید هلیکوپتر ۵۰۰۰ سکه لازم داری.');return;}
+ money-=5000;ownedHelicopter=true;document.getElementById('money').textContent=money;helicopter.visible=true;
+ helicopter.position.set(showroom.x-5,.05,showroom.z+showroom.d/2+5);showroomHeli.visible=false;saveGame();hint('🚁 هلیکوپتر خریداری شد و به حساب تو اضافه شد!');
+}
 function buyPride(){if(ownedPride){hint('این پراید را قبلاً خریدی؛ ماشینت آماده است');return;}if(money<1200){hint('برای خرید پراید ۱۲۰۰ سکه لازم داری؛ پولت کافی نیست');return;}money-=1200;ownedPride=true;car.position.set(showroom.x+6,0,showroom.z+showroom.d/2+5);document.getElementById('money').textContent=money;updateFuelHud();document.getElementById('buyPrideBtn').textContent='✅ پراید خریداری شد';carBody.material.color.setHex(0xc7d1d7);cabin.material.color.setHex(0x31566b);hint('تبریک! پراید به گاراژت اضافه شد');saveGame();}
 const SAVE_KEY='iranShahrSaveV2';
 let lastSaveAt=0;
@@ -1159,7 +1197,7 @@ function loadSavedGame(){
   if(Number.isFinite(s.carRotation))car.rotation.y=s.carRotation;
   if(s.inCar===true){inCar=true;player.visible=false;}
   programmerSkinActive=currentProfessionSkin==='programmer';
-  ownedPride=s.ownedPride===true;ownedHonda=s.ownedHonda===true;ownedHelicopter=s.ownedHelicopter===true;if(ownedHelicopter){helicopter.visible=true;helicopter.position.set(showroom.x-5,.05,showroom.z+showroom.d/2+5);}if(ownedHonda){hondaBike.visible=true;hondaBike.position.set(showroom.x+5,.05,showroom.z+showroom.d/2+5);}if(ownedPride){carBody.material.color.setHex(0xc7d1d7);cabin.material.color.setHex(0x31566b);}
+  ownedPride=s.ownedPride===true;ownedHonda=s.ownedHonda===true;ownedHelicopter=s.ownedHelicopter===true;showroomHonda.visible=true;showroomHeli.visible=!ownedHelicopter;if(ownedHelicopter){helicopter.visible=true;helicopter.position.set(showroom.x-5,.05,showroom.z+showroom.d/2+5);}if(ownedHonda){hondaBike.visible=true;hondaBike.position.set(showroom.x+5,.05,showroom.z+showroom.d/2+5);}if(ownedPride){carBody.material.color.setHex(0xc7d1d7);cabin.material.color.setHex(0x31566b);}
   document.getElementById('money').textContent=money;
  }catch(e){console.warn('Save could not be loaded',e);}
 }
@@ -1452,18 +1490,14 @@ document.querySelectorAll('.phoneApp').forEach(btn=>btn.addEventListener('click'
    {id:'mechanic',name:'مکانیک',desc:'لباس کار + کلاه',icon:'🔧'},
    {id:'delivery',name:'پیک موتوری',desc:'لباس پیک + کلاه ایمنی',icon:'🛵'},
    {id:'trader',name:'تاجر',desc:'لباس رسمی',icon:'💼'},
-   {id:'king',name:'پادشاه',desc:'لباس ویژه پادشاهی',icon:'👑'}
+   {id:'king',name:'پادشاه',desc:'لباس ویژه پادشاهی',icon:'👑'},
+   {id:'spongebob',name:'باب‌اسفنجی',desc:'اسکین زرد کارتونی با شلوار قهوه‌ای',icon:'🧽'},
+   {id:'patrick',name:'پاتریک',desc:'اسکین ستاره‌ای صورتی با شلوار سبز',icon:'⭐'}
   ];
   function drawSkinCards(){phoneContent.innerHTML='<b>🧍 نمایشگاه شخصیت</b><p class="muted">اسکین‌های شغلی پولی هستند؛ برای کار باید اسکین را بخری و بپوشی.</p><div class="skinGrid">'+cards.map(c=>{const owned=ownedSkins.has(c.id);return '<div class="skinCard '+(currentProfessionSkin===c.id?'active':'')+'"><div class="skinAvatar">'+c.icon+'</div><b>'+c.name+'</b><small>'+c.desc+'</small><button data-skin="'+c.id+'">'+(currentProfessionSkin===c.id?'فعال است':owned?'پوشیدن':('خرید · '+(skinPrices[c.id]||0)+' سکه'))+'</button></div>';}).join('')+'</div>';phoneContent.querySelectorAll('[data-skin]').forEach(btn=>btn.onclick=()=>{const skin=btn.dataset.skin;if(!ownedSkins.has(skin)){const price=skinPrices[skin]||0;if(money<price){hint('سکه کافی نداری؛ قیمت این اسکین '+price+' سکه است');return;}money-=price;ownedSkins.add(skin);document.getElementById('money').textContent=money;hint('اسکین '+cards.find(c=>c.id===skin).name+' خریداری شد');}if(skin==='programmer'){programmerSkinActive=true;player.userData.setProgrammerSkin(true);}else{programmerSkinActive=false;player.userData.setProfessionSkin(skin);}currentProfessionSkin=skin;saveGame();drawSkinCards();});}
   drawSkinCards();
  }else if(app==='alliance'){renderAllianceApp();sendAllianceCommand('alliance:list');}
- else if(app==='vehicles'){
-  phoneContent.innerHTML='<b>🚘 نمایشگاه وسایل نقلیه</b><p class="muted">هوندا ۱۲۵ · ۲۵۰۰ سکه</p><button id="buyHonda">'+(ownedHonda?'✅ موتور خریداری شده':'خرید هوندا ۱۲۵ · ۲۵۰۰ سکه')+'</button><button id="rideHonda" class="secondary">'+(onHonda?'پیاده شدن':'سوار شدن')+'</button><hr><b>🚁 هلیکوپتر</b><p class="muted">هلیکوپتر قابل پرواز · ۵۰۰۰ سکه</p><button id="buyHelicopter">'+(ownedHelicopter?'✅ هلیکوپتر خریداری شده':'خرید هلیکوپتر · ۵۰۰۰ سکه')+'</button><button id="rideHelicopter" class="secondary">'+(onHelicopter?'خروج از هلیکوپتر':'سوار شدن / پرواز')+'</button><p class="muted">کنترل پرواز: WASD حرکت، Space صعود، Shift نزول، E خروج. در موبایل از دکمه‌های حرکتی استفاده کن.</p>';
-  document.getElementById('buyHonda').onclick=()=>{if(ownedHonda){hint('موتور را قبلاً خریدی.');return;}if(money<2500){hint('برای خرید هوندا ۱۲۵ به ۲۵۰۰ سکه نیاز داری.');return;}money-=2500;ownedHonda=true;document.getElementById('money').textContent=money;hondaBike.visible=true;hondaBike.position.set(showroom.x+5,.05,showroom.z+showroom.d/2+5);saveGame();hint('هوندا ۱۲۵ خریداری شد!');};
-  document.getElementById('rideHonda').onclick=()=>{if(!ownedHonda){hint('اول هوندا ۱۲۵ را خریداری کن.');return;}onHonda=!onHonda;inCar=false;player.visible=true;hondaBike.visible=true;if(onHonda)hint('سوار هوندا ۱۲۵ شدی؛ با WASD حرکت کن.');else hint('از موتور پیاده شدی.');saveGame();};
-  document.getElementById('buyHelicopter').onclick=()=>{if(ownedHelicopter){hint('هلیکوپتر را قبلاً خریدی.');return;}if(money<5000){hint('برای خرید هلیکوپتر ۵۰۰۰ سکه لازم داری.');return;}money-=5000;ownedHelicopter=true;helicopter.visible=true;helicopter.position.set(showroom.x-5,.05,showroom.z+showroom.d/2+5);showroomHeli.visible=false;document.getElementById('money').textContent=money;saveGame();hint('🚁 هلیکوپتر خریداری شد؛ کنار نمایشگاه منتظر توست!');document.getElementById('buyHelicopter').textContent='✅ هلیکوپتر خریداری شد';};
-  document.getElementById('rideHelicopter').onclick=()=>{if(!ownedHelicopter){hint('اول هلیکوپتر را از نمایشگاه بخر.');return;}onHelicopter=!onHelicopter;onHonda=false;inCar=false;player.visible=!onHelicopter;if(onHelicopter){helicopter.position.set(player.position.x,Math.max(1,helicopter.position.y),player.position.z);hint('🚁 سوار شدی؛ WASD حرکت، Space صعود، Shift نزول و E خروج.');}else{player.position.set(helicopter.position.x+2,0,helicopter.position.z);player.visible=true;hint('از هلیکوپتر پیاده شدی.');}saveGame();};
- }
+
  else if(app==='pvp'){renderPvpApp();}
  else if(app==='transfer'){renderTransferApp();}
  else if(app==='admin'){if(isAdmin){phoneContent.innerHTML='<b>🛡️ در حال دریافت فهرست بازیکنان...</b>';sendAdminList();}else phoneContent.innerHTML='<b>دسترسی مدیر ندارید.</b>';}
@@ -1471,6 +1505,8 @@ document.querySelectorAll('.phoneApp').forEach(btn=>btn.addEventListener('click'
  const chatBtn=document.getElementById('openCityChat');if(chatBtn)chatBtn.onclick=()=>{document.getElementById('chatPanel').style.display='flex';phonePanel.style.display='none';};
 }));
 document.getElementById('buyPrideBtn').onclick=buyPride;
+document.getElementById('buyHondaBtn').onclick=buyHondaFromShowroom;
+document.getElementById('buyHeliBtn').onclick=buyHelicopterFromShowroom;
 
 // نقشه کوچک
 const map=document.getElementById('map'),ctx=map.getContext('2d');
@@ -1528,7 +1564,7 @@ function dayNight(dt){
 
 const desiredCamera=new THREE.Vector3();
 function update(dt){
- if(ownedHelicopter){showroomHeli.rotation.y+=dt*.12;showroomHeli.visible=!ownedHelicopter;}
+ if(!ownedHelicopter){showroomHeli.rotation.y+=dt*.12;showroomHeli.visible=true;}showroomHonda.rotation.y+=dt*.08;showroomHonda.visible=true;
  if(onHelicopter){const turn=(keys['a']?-1:0)+(keys['d']?1:0);helicopter.rotation.y+=turn*dt*1.25;const forward=(keys['w']?1:0)-(keys['s']?1:0);const dir=new THREE.Vector3(Math.sin(helicopter.rotation.y),0,Math.cos(helicopter.rotation.y));helicopter.position.addScaledVector(dir,forward*dt*13);if(keys[' '])helicopter.position.y=Math.min(65,helicopter.position.y+dt*9);if(keys['shift'])helicopter.position.y=Math.max(0,helicopter.position.y-dt*8);rotor.rotation.y+=dt*24;tailRotor.rotation.z+=dt*18;player.position.set(helicopter.position.x,0,helicopter.position.z);camera.position.y+=((helicopter.position.y+8)-camera.position.y)*Math.min(1,dt*4);return;}
 
  if(isPrisoner){
@@ -1543,7 +1579,7 @@ function update(dt){
  }
  // ورود خودکار وقتی بازیکن وارد حلقه در می‌شود
  if(!insideBuilding&&!inCar){const door=nearbyBuilding();if(door&&Math.hypot(player.position.x-door.x,player.position.z-(door.z+door.d/2+1.2))<1.75)enterInterior(door);}
- if(insideBuilding&&insideBuilding.kind==='showroom'){const nearDisplay=Math.hypot(player.position.x-insideBuilding.x,player.position.z-(insideBuilding.z+1))<4.2;document.getElementById('buyPrideBtn').style.display=nearDisplay?'block':'none';if(nearDisplay&&!ownedPride)hint('پراید را انتخاب کن · خرید با E یا دکمه ۱۲۰۰ سکه');}
+ if(insideBuilding&&insideBuilding.kind==='showroom'){document.getElementById('buyPrideBtn').style.display='block';document.getElementById('buyHondaBtn').style.display='block';document.getElementById('buyHeliBtn').style.display='block';if(!ownedPride||!ownedHonda||!ownedHelicopter)hint('از داخل نمایشگاه وسیله دلخواهت را انتخاب و خریداری کن.');}
  if(insideBuilding&&insideBuilding.jobKey&&jobWorking){if(!hasSkin(insideBuilding.jobKey)||currentProfessionSkin!==insideBuilding.jobKey){jobWorking=false;jobWorkSeconds=0;hint('شیفت متوقف شد؛ اسکین شغلی فعال نیست');}else jobWorkSeconds+=dt;if(jobWorkSeconds>=5){const earned=Math.floor(jobWorkSeconds/5)*jobMeta[insideBuilding.jobKey].pay;jobWorkSeconds%=5;money+=earned;document.getElementById('money').textContent=money;saveGame();hint('حقوق '+jobMeta[insideBuilding.jobKey].name+': +'+earned+' سکه');}}
  if(insideBuilding&&insideBuilding.kind==='company'&&programmerWorking){const deskDistance=Math.hypot(player.position.x-(insideBuilding.x+2),player.position.z-(insideBuilding.z-1.6));if(deskDistance>4.5){programmerWorking=false;workSeconds=0;document.getElementById('programmerWorkBtn').textContent='💻 شروع برنامه‌نویسی';hint('از کامپیوتر دور شدی؛ کار متوقف شد');}else workSeconds+=dt;if(workSeconds>=5){const earned=Math.floor(workSeconds/5)*100;workSeconds%=5;money+=earned;document.getElementById('money').textContent=money;saveGame();hint('حقوق برنامه‌نویسی: +'+earned+' سکه');}}
  if(insideBuilding){
