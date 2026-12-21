@@ -493,7 +493,24 @@ function makeDetailedCharacter(shirtColor=0x1d5e9d, nameTag=null, allowSkinSwitc
  for(const x of [-.14,.14]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.085,12,8),spongeWhite);eye.position.set(x,2.48,.17);patrickSkin.add(eye);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.03,10,8),spongeBlack);pupil.position.set(x,2.48,.245);patrickSkin.add(pupil);}
  const patrickShorts=new THREE.Mesh(new THREE.CylinderGeometry(.34,.38,.36,12),green);patrickShorts.position.set(0,1.12,0);patrickSkin.add(patrickShorts);
  for(const x of [-.2,.2]){const spot=new THREE.Mesh(new THREE.CircleGeometry(.055,10),purple);spot.position.set(x,1.18,.36);patrickSkin.add(spot);}
- function setSpecialSkin(role){const special=role==='spongebob'||role==='patrick';baseCharacterParts.forEach(part=>part.visible=!special);specialSkins.visible=special;spongeSkin.visible=role==='spongebob';patrickSkin.visible=role==='patrick';normalLook.visible=!special;devLook.visible=false;normalHair.visible=!special;devHair.visible=false;professionAccessories.visible=!special;leftArm.visible=!special;rightArm.visible=!special;leftLeg.visible=!special;rightLeg.visible=!special;shirtMat.color.setHex(0x2479d8);}
+
+ // اسکین کامل پادشاه: بدن مستقل سه‌بعدی، ردای سلطنتی، شنل و تاج
+ const kingSkin=new THREE.Group();specialSkins.add(kingSkin);
+ const kingRed=material(0x8f1427),kingDark=material(0x4b1020),kingGold=material(0xf2c447),kingSkinTone=material(0xe2ad82),kingBoot=material(0x251b20);
+ const kingRobe=new THREE.Mesh(new THREE.CapsuleGeometry(.43,.92,6,16),kingRed);kingRobe.position.set(0,1.43,0);kingSkin.add(kingRobe);
+ const kingCape=new THREE.Mesh(new THREE.BoxGeometry(.78,1.25,.13),kingDark);kingCape.position.set(0,1.52,-.34);kingSkin.add(kingCape);
+ const kingCapeTop=new THREE.Mesh(new THREE.BoxGeometry(.72,.18,.17),kingGold);kingCapeTop.position.set(0,2.08,-.29);kingSkin.add(kingCapeTop);
+ const kingHead=new THREE.Mesh(new THREE.SphereGeometry(.28,18,14),kingSkinTone);kingHead.position.set(0,2.35,0);kingSkin.add(kingHead);
+ const kingBeard=new THREE.Mesh(new THREE.ConeGeometry(.16,.28,8),kingDark);kingBeard.position.set(0,2.12,.22);kingSkin.add(kingBeard);
+ for(const x of [-.105,.105]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,8,8),spongeBlack);eye.position.set(x,2.38,.255);kingSkin.add(eye);}
+ const kingBelt=new THREE.Mesh(new THREE.BoxGeometry(.76,.11,.08),kingGold);kingBelt.position.set(0,1.15,.39);kingSkin.add(kingBelt);
+ const kingBuckle=new THREE.Mesh(new THREE.BoxGeometry(.16,.15,.06),kingGold);kingBuckle.position.set(0,1.15,.45);kingSkin.add(kingBuckle);
+ for(const x of [-.51,.51]){const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.55,4,10),kingRed);sleeve.position.set(x,1.55,0);sleeve.rotation.z=x<0?-.16:.16;kingSkin.add(sleeve);const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),kingSkinTone);hand.position.set(x*1.08,1.18,.02);kingSkin.add(hand);}
+ for(const x of [-.2,.2]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.42,10),kingDark);leg.position.set(x,.62,0);kingSkin.add(leg);const boot=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.34),kingBoot);boot.position.set(x,.37,.07);kingSkin.add(boot);}
+ const kingCrown=new THREE.Mesh(new THREE.CylinderGeometry(.25,.29,.15,10),kingGold);kingCrown.position.set(0,2.65,0);kingSkin.add(kingCrown);
+ for(let i=0;i<5;i++){const tip=new THREE.Mesh(new THREE.ConeGeometry(.065,.23,5),kingGold);tip.position.set((i-2)*.105,2.82,0);kingSkin.add(tip);}
+ const kingJewel=new THREE.Mesh(new THREE.SphereGeometry(.065,12,10),material(0x25b9db));kingJewel.position.set(0,2.67,.27);kingSkin.add(kingJewel);
+ function setSpecialSkin(role){const special=role==='spongebob'||role==='patrick'||role==='king';baseCharacterParts.forEach(part=>part.visible=!special);specialSkins.visible=special;spongeSkin.visible=role==='spongebob';patrickSkin.visible=role==='patrick';kingSkin.visible=role==='king';normalLook.visible=!special;devLook.visible=false;normalHair.visible=!special;devHair.visible=false;professionAccessories.visible=!special;leftArm.visible=!special;rightArm.visible=!special;leftLeg.visible=!special;rightLeg.visible=!special;shirtMat.color.setHex(0x2479d8);}
 
  function setProgrammerSkin(enabled){
   baseCharacterParts.forEach(part=>part.visible=true);specialSkins.visible=false;leftArm.visible=true;rightArm.visible=true;leftLeg.visible=true;rightLeg.visible=true;
@@ -504,7 +521,7 @@ function makeDetailedCharacter(shirtColor=0x1d5e9d, nameTag=null, allowSkinSwitc
   shirtMat.color.setHex(enabled?0x171717:0x2479d8);
  }
  function setProfessionSkin(role){
-  setSpecialSkin(role);if(role==='spongebob'||role==='patrick')return;
+  setSpecialSkin(role);if(role==='spongebob'||role==='patrick'||role==='king')return;
   baseCharacterParts.forEach(part=>part.visible=true);specialSkins.visible=false;leftArm.visible=true;rightArm.visible=true;leftLeg.visible=true;rightLeg.visible=true;
   setProgrammerSkin(false);
   const colors={police:0x244b83,mechanic:0xb8792d,delivery:0x2879a8,hospital:0xf0f2f4,trader:0x26384d};
@@ -1490,7 +1507,7 @@ document.querySelectorAll('.phoneApp').forEach(btn=>btn.addEventListener('click'
    {id:'mechanic',name:'مکانیک',desc:'لباس کار + کلاه',icon:'🔧'},
    {id:'delivery',name:'پیک موتوری',desc:'لباس پیک + کلاه ایمنی',icon:'🛵'},
    {id:'trader',name:'تاجر',desc:'لباس رسمی',icon:'💼'},
-   {id:'king',name:'پادشاه',desc:'لباس ویژه پادشاهی',icon:'👑'},
+   {id:'king',name:'پادشاه',desc:'ردای قرمز، شنل و تاج طلایی سه‌بعدی',icon:'👑'},
    {id:'spongebob',name:'باب‌اسفنجی',desc:'اسکین زرد کارتونی با شلوار قهوه‌ای',icon:'🧽'},
    {id:'patrick',name:'پاتریک',desc:'اسکین ستاره‌ای صورتی با شلوار سبز',icon:'⭐'}
   ];
