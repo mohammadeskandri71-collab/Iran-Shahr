@@ -58,6 +58,7 @@ const pvpDuels = new Map();
 const pvpCooldowns = new Map();
 const adminAudit = [];
 const PVP_ZONE = { x: 120, z: 120, radius: 32 };
+const PVP_LOBBY = { x: -140, z: -100, radius: 8 };
 const policeKeys = new Set((process.env.POLICE_CLIENT_KEYS || '').split(',').map(v=>v.trim()).filter(Boolean));
 const adminKeys = new Set((process.env.ADMIN_CLIENT_KEYS || '').split(',').map(v=>v.trim()).filter(Boolean));
 const adminPassword = 'MamadNox_01'; // Fixed admin password requested by the project owner.
@@ -183,7 +184,7 @@ wss.on('connection', ws => {
     } else if (msg.type === 'pvp:challenge') {
       const target=players.get(String(msg.targetId||''));
       if(!target||target.id===player.id){send(ws,{type:'pvpResult',ok:false,message:'بازیکن موردنظر پیدا نشد.'});return;}
-      if(Math.hypot(player.x-PVP_ZONE.x,player.z-PVP_ZONE.z)>PVP_ZONE.radius || Math.hypot(target.x-PVP_ZONE.x,target.z-PVP_ZONE.z)>PVP_ZONE.radius){send(ws,{type:'pvpResult',ok:false,message:'برای مبارزه هر دو بازیکن باید داخل منطقه PVP باشند.'});return;}
+      if(Math.hypot(player.x-PVP_LOBBY.x,player.z-PVP_LOBBY.z)>PVP_LOBBY.radius || Math.hypot(target.x-PVP_LOBBY.x,target.z-PVP_LOBBY.z)>PVP_LOBBY.radius){send(ws,{type:'pvpResult',ok:false,message:'برای درخواست مبارزه، هر دو بازیکن باید داخل سالن مبارزه PVP باشند.'});return;}
       const duelId=crypto.randomUUID();
       pvpDuels.set(duelId,{id:duelId,a:player.id,b:target.id,accepted:false,scoreA:0,scoreB:0,expires:Date.now()+60000});
       send(target.ws,{type:'pvpInvite',duelId,from:player.id,name:player.name});
@@ -194,8 +195,12 @@ wss.on('connection', ws => {
       duel.accepted=true;
       const a=players.get(duel.a),b=players.get(duel.b);
       if(!a||!b){pvpDuels.delete(duel.id);return;}
-      send(a.ws,{type:'pvpStarted',duelId:duel.id,opponent:b.name});
-      send(b.ws,{type:'pvpStarted',duelId:duel.id,opponent:a.name});
+      // پس از قبول هر دو نفر، آن‌ها به میدان باز PVP روی نقشه منتقل می‌شوند.
+      a.x=PVP_ZONE.x-3;a.z=PVP_ZONE.z;b.x=PVP_ZONE.x+3;b.z=PVP_ZONE.z;
+      send(a.ws,{type:'pvpStarted',duelId:duel.id,opponent:b.name,x:a.x,z:a.z});
+      send(b.ws,{type:'pvpStarted',duelId:duel.id,opponent:a.name,x:b.x,z:b.z});
+      broadcast({type:'state',id:a.id,x:a.x,z:a.z,rotation:0,inCar:false},a.ws);
+      broadcast({type:'state',id:b.id,x:b.x,z:b.z,rotation:0,inCar:false},b.ws);
     } else if (msg.type === 'pvp:hit') {
       const duel=[...pvpDuels.values()].find(d=>d.accepted&&(d.a===player.id||d.b===player.id));
       const now=Date.now(),last=pvpCooldowns.get(player.id)||0;
