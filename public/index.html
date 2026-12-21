@@ -499,12 +499,60 @@ function makeDetailedCharacter(shirtColor=0x1d5e9d, nameTag=null, allowSkinSwitc
  // دست‌ها و بازوهای زرد مستقل تا با مخفی‌شدن بدن اصلی ناپدید نشوند
  for(const side of [-1,1]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.38,4,8),spongeYellow);arm.position.set(side*.52,1.72,0);arm.rotation.z=side*.16;spongeSkin.add(arm);const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),spongeYellow);hand.position.set(side*.55,1.48,.015);spongeSkin.add(hand);const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.055,.25,4,8),spongeYellow);leg.position.set(side*.22,.82,0);spongeSkin.add(leg);const sock=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.16,10),spongeWhite);sock.position.set(side*.22,.57,0);spongeSkin.add(sock);const shoe=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.34),spongeShoe);shoe.position.set(side*.22,.42,.07);spongeSkin.add(shoe);}
  const patrickSkin=new THREE.Group();specialSkins.add(patrickSkin);
- const pink=material(0xf28bb5), green=material(0x65b94b), purple=material(0x8c4a91);
- const starShape=new THREE.Shape();starShape.moveTo(0,.62);for(let i=1;i<10;i++){const a=Math.PI/2+i*Math.PI/5;const r=i%2===0?.62:.28;starShape.lineTo(Math.cos(a)*r,Math.sin(a)*r);}starShape.closePath();
- const starGeo=new THREE.ExtrudeGeometry(starShape,{depth:.22,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.035,bevelThickness:.035});const starBody=new THREE.Mesh(starGeo,pink);starBody.position.set(-.0,1.45,-.11);patrickSkin.add(starBody);
- for(const x of [-.14,.14]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.085,12,8),spongeWhite);eye.position.set(x,2.48,.17);patrickSkin.add(eye);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.03,10,8),spongeBlack);pupil.position.set(x,2.48,.245);patrickSkin.add(pupil);}
- const patrickShorts=new THREE.Mesh(new THREE.CylinderGeometry(.34,.38,.36,12),green);patrickShorts.position.set(0,1.12,0);patrickSkin.add(patrickShorts);
- for(const x of [-.2,.2]){const spot=new THREE.Mesh(new THREE.CircleGeometry(.055,10),purple);spot.position.set(x,1.18,.36);patrickSkin.add(spot);}
+ const pink=material(0xf28bb5),pinkLight=material(0xffa6c7),green=material(0x65b94b),purple=material(0x8c4a91),patrickWhite=material(0xffffff),patrickBlack=material(0x171717),patrickMouth=material(0x7b294c);
+ // بدن ستاره‌دریایی پاتریک با فرم پهن در بالا و شکم گرد
+ const patrickProfile=[
+  new THREE.Vector2(.13,0),new THREE.Vector2(.22,.18),new THREE.Vector2(.34,.42),
+  new THREE.Vector2(.48,.72),new THREE.Vector2(.57,1.02),new THREE.Vector2(.54,1.25),
+  new THREE.Vector2(.43,1.52),new THREE.Vector2(.29,1.76),new THREE.Vector2(.13,1.94),
+  new THREE.Vector2(.015,1.98)
+ ];
+ const patrickBody=new THREE.Mesh(new THREE.LatheGeometry(patrickProfile,20),pink);
+ patrickBody.position.set(0,.48,0);patrickSkin.add(patrickBody);
+ // بازوهای صورتی و دست‌ها
+ for(const side of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.58,5,12),pink);
+  arm.position.set(side*.52,1.86,0);arm.rotation.z=side<0?-1.02:1.02;patrickSkin.add(arm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),pinkLight);
+  hand.position.set(side*.79,1.59,.015);patrickSkin.add(hand);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.34,4,10),pink);
+  leg.position.set(side*.19,.48,.01);patrickSkin.add(leg);
+  const foot=new THREE.Mesh(new THREE.SphereGeometry(.14,12,10),pink);
+  foot.scale.set(1.25,.68,1.45);foot.position.set(side*.2,.22,.08);patrickSkin.add(foot);
+ }
+ // شلوارک سبز با گل‌های بنفش
+ const patrickShorts=new THREE.Mesh(new THREE.CylinderGeometry(.39,.43,.42,16),green);
+ patrickShorts.position.set(0,1.03,0);patrickSkin.add(patrickShorts);
+ const shortsBand=new THREE.Mesh(new THREE.TorusGeometry(.395,.035,8,24),green);
+ shortsBand.rotation.x=Math.PI/2;shortsBand.position.set(0,1.245,0);patrickSkin.add(shortsBand);
+ for(const [x,y] of [[-.22,1.12],[.2,1.08],[0,.91]]){
+  const flower=new THREE.Group();flower.position.set(x,y,.405);patrickSkin.add(flower);
+  const center=new THREE.Mesh(new THREE.CircleGeometry(.035,10),purple);flower.add(center);
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const petal=new THREE.Mesh(new THREE.CircleGeometry(.025,8),purple);petal.position.set(Math.cos(a)*.06,Math.sin(a)*.06,.001);flower.add(petal);}
+ }
+ // صورت پاتریک: چشم‌های برجسته، مردمک، ابرو، بینی و لبخند
+ for(const x of [-.125,.125]){
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.115,16,12),patrickWhite);
+  eye.position.set(x,2.31,.305);patrickSkin.add(eye);
+  const pupil=new THREE.Mesh(new THREE.SphereGeometry(.043,12,10),patrickBlack);
+  pupil.position.set(x+.012,2.30,.405);patrickSkin.add(pupil);
+  const brow=new THREE.Mesh(new THREE.BoxGeometry(.15,.035,.035),pinkLight);
+  brow.position.set(x,2.47,.31);brow.rotation.z=x<0?-.12:.12;patrickSkin.add(brow);
+ }
+ const patrickNose=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),pinkLight);
+ patrickNose.scale.set(.8,.72,.8);patrickNose.position.set(0,2.17,.39);patrickSkin.add(patrickNose);
+ const patrickSmileCurve=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-.16,2.04,.345),new THREE.Vector3(-.08,1.99,.37),
+  new THREE.Vector3(0,1.98,.375),new THREE.Vector3(.08,1.99,.37),
+  new THREE.Vector3(.16,2.04,.345)
+ ]);
+ const patrickSmile=new THREE.Mesh(new THREE.TubeGeometry(patrickSmileCurve,16,.018,6,false),patrickMouth);
+ patrickSkin.add(patrickSmile);
+ // خال‌های صورتی تیره روی بدن
+ for(const [x,y,r] of [[-.34,1.78,.035],[.32,1.68,.04],[-.28,1.48,.025],[.29,1.42,.03],[0,1.88,.025]]){
+  const spot=new THREE.Mesh(new THREE.CircleGeometry(r,10),pinkLight);
+  spot.position.set(x,y,.31);patrickSkin.add(spot);
+ }
 
  // اسکین کامل پادشاه: بدن مستقل سه‌بعدی، ردای سلطنتی، شنل و تاج
  const kingSkin=new THREE.Group();specialSkins.add(kingSkin);
